@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.7.3
+
+- Added mob-group panel drag-and-drop add flow (source actor and same-source mob groups) for parity with party add behavior.
+- Added mob-group "Remove Creatures" control and validation to keep add/remove management balanced in-sheet.
+- Improved mob panel affordance and usability with a larger drop zone and clearer dual action button styling.
+
 ## 0.7.2
 
 - Refactored group UI logic into focused modules for dialogs, HUD actions, panel behavior, and actor create/split operations.

@@ -8,7 +8,7 @@
 
 <body>
   <h1>Mob Tokens</h1>
-  <p><strong>Version:</strong> 0.7.2</p>
+  <p><strong>Version:</strong> 0.7.3</p>
   <p>Mob Tokens is a Foundry VTT v14 module that lets a GM represent multiple identical creatures as a single token on
     the canvas. It is aimed at large encounter management where token count, combat overhead, and scene clutter would
     otherwise slow play down.</p>
@@ -18,6 +18,8 @@
     <li>Create a Mob Token from any existing actor in the Actor Directory.</li>
     <li>Create movement-only Party Proxy groups from selected player actors.</li>
     <li>Create Party Proxy groups from an Actor Directory searchable picker.</li>
+    <li>Add creatures to mob groups directly from the group sheet via drag and drop.</li>
+    <li>Remove creatures from mob groups from the same sheet workflow.</li>
     <li>Track pooled HP across the group while keeping a single combatant.</li>
     <li>Recalculate surviving members automatically as HP changes.</li>
     <li>Update the actor and token display name to reflect remaining creatures.</li>
@@ -82,6 +84,13 @@
   </ul>
 
   <h2>Recent Version Updates</h2>
+  <h3>v0.7.3</h3>
+  <ul>
+    <li>Added mob-group sheet drag-and-drop add flow for source actor and same-source mob groups.</li>
+    <li>Added mob-group "Remove Creatures" control with guardrails to keep at least one creature in the group.</li>
+    <li>Improved mob panel usability with a larger drop target and clearer action button affordance.</li>
+  </ul>
+
   <h3>v0.6.0</h3>
   <ul>
     <li>Added movement-only Party Proxy grouping mode with dedicated HUD create/split controls and member restore
