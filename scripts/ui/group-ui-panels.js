@@ -1,5 +1,5 @@
 import { FLAG_SCOPE } from "../core/constants.js";
-import { clampNumber, getRootElement } from "../core/helpers.js";
+import { clampNumber, getInputValue, getRootElement } from "../core/helpers.js";
 import { getGroupFlags, getHitPointPaths, isGroupActor, isPartyProxyGroupActor } from "../actors/group-model.js";
 import { formatMoraleStatus, resetMoraleFlags } from "../actors/morale.js";
 import { getPartyProxyMemberActors, setPartyProxyMemberActors } from "../actors/pc-group.js";
@@ -72,6 +72,8 @@ export function wireGroupPanelActions(actor, html)
         return;
     }
 
+    wireMobGroupPanelActions(actor, panel);
+
     const moraleButton = panel.querySelector(".mob-tokens-reset-morale");
     if (moraleButton && moraleButton.dataset.actorGrouperBound !== "1")
     {
@@ -110,6 +112,242 @@ export function wireGroupPanelActions(actor, html)
             await applyCurrentHPFromPanel(actor, panel);
         });
     }
+}
+
+function wireMobGroupPanelActions(actor, panel)
+{
+    const removeButton = panel.querySelector("[data-ag-action='remove-mob-creatures']");
+    if (removeButton && removeButton.dataset.actorGrouperBound !== "1")
+    {
+        removeButton.dataset.actorGrouperBound = "1";
+        removeButton.addEventListener("click", async (event) =>
+        {
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation?.();
+            if (!game.user?.isGM) return;
+            await openRemoveMobCreaturesDialog(actor);
+        });
+    }
+
+    const dropZone = panel.querySelector("[data-ag-section='mob-dropzone']");
+    if (!(dropZone instanceof HTMLElement)) return;
+
+    const consumeDropEvent = (event) =>
+    {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation?.();
+    };
+
+    const clearDropTarget = () =>
+    {
+        dropZone.classList.remove("is-drop-target");
+    };
+
+    if (dropZone.dataset.actorGrouperDropBound !== "1")
+    {
+        dropZone.dataset.actorGrouperDropBound = "1";
+
+        dropZone.addEventListener("dragover", (event) =>
+        {
+            if (!game.user?.isGM) return;
+            consumeDropEvent(event);
+            event.dataTransfer.dropEffect = "copy";
+            dropZone.classList.add("is-drop-target");
+        }, true);
+
+        dropZone.addEventListener("dragenter", (event) =>
+        {
+            if (!game.user?.isGM) return;
+            consumeDropEvent(event);
+            dropZone.classList.add("is-drop-target");
+        }, true);
+
+        dropZone.addEventListener("dragleave", (event) =>
+        {
+            if (game.user?.isGM) consumeDropEvent(event);
+            clearDropTarget();
+        }, true);
+
+        dropZone.addEventListener("drop", async (event) =>
+        {
+            if (!game.user?.isGM) return;
+            consumeDropEvent(event);
+            clearDropTarget();
+
+            const droppedActors = await getDroppedActorsFromEvent(event);
+            if (droppedActors.length < 1)
+            {
+                ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.MobDropActorsOnly"));
+                return;
+            }
+
+            const flags = getGroupFlags(actor);
+            const sourceActorId = String(flags.sourceActorId ?? actor.id ?? "");
+            const hpPerCreature = Math.max(Number(flags.hpPerCreature) || 0, 1);
+            let addedCreatureCount = 0;
+
+            for (const droppedActor of droppedActors)
+            {
+                if (!(droppedActor instanceof Actor)) continue;
+
+                if (!isGroupActor(droppedActor))
+                {
+                    if (String(droppedActor.id ?? "") === sourceActorId)
+                    {
+                        addedCreatureCount += 1;
+                    }
+                    continue;
+                }
+
+                if (isPartyProxyGroupActor(droppedActor)) continue;
+                const droppedFlags = getGroupFlags(droppedActor);
+                const droppedSourceActorId = String(droppedFlags.sourceActorId ?? droppedActor.id ?? "");
+                if (droppedSourceActorId !== sourceActorId) continue;
+
+                addedCreatureCount += Math.max(Number(droppedFlags.remainingCount) || 0, 0);
+            }
+
+            if (addedCreatureCount < 1)
+            {
+                ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.MobDropSourceOnly"));
+                return;
+            }
+
+            const currentFlags = getGroupFlags(actor);
+            const currentCreatureCount = Math.max(Number(currentFlags.creatureCount) || 0, 0);
+            const currentRemainingCount = Math.max(Number(currentFlags.remainingCount) || 0, 0);
+            const currentMaxGroupHP = Math.max(Number(currentFlags.maxGroupHP) || 0, 0);
+            const currentGroupHP = Math.max(Number(currentFlags.currentGroupHP) || 0, 0);
+
+            const hpDelta = addedCreatureCount * hpPerCreature;
+            const nextCreatureCount = currentCreatureCount + addedCreatureCount;
+            const nextRemainingCount = currentRemainingCount + addedCreatureCount;
+            const nextMaxGroupHP = currentMaxGroupHP + hpDelta;
+            const nextCurrentGroupHP = currentGroupHP + hpDelta;
+
+            const updates = {
+                [`flags.${FLAG_SCOPE}.creatureCount`]: nextCreatureCount,
+                [`flags.${FLAG_SCOPE}.remainingCount`]: nextRemainingCount,
+                [`flags.${FLAG_SCOPE}.maxGroupHP`]: nextMaxGroupHP,
+                [`flags.${FLAG_SCOPE}.currentGroupHP`]: nextCurrentGroupHP,
+                name: `${String(currentFlags.sourceActorName ?? actor.name ?? "Group")} x${nextRemainingCount}`,
+                "prototypeToken.name": `${String(currentFlags.sourceActorName ?? actor.name ?? "Group")} x${nextRemainingCount}`
+            };
+
+            const hpPaths = getHitPointPaths(actor.system ?? {});
+            if (hpPaths)
+            {
+                updates[hpPaths.current] = nextCurrentGroupHP;
+                updates[hpPaths.max] = nextMaxGroupHP;
+            }
+
+            await actor.update(updates);
+
+            ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.GroupCreaturesAdded", {
+                count: addedCreatureCount,
+                name: actor.name
+            }));
+            refreshOpenGroupPanels(actor);
+        }, true);
+    }
+}
+
+async function openRemoveMobCreaturesDialog(groupActor)
+{
+    const flags = getGroupFlags(groupActor);
+    const remainingCount = Math.max(Number(flags.remainingCount) || 0, 0);
+    if (remainingCount <= 1)
+    {
+        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.GroupRemoveNeedAtLeastOne"));
+        return;
+    }
+
+    const maxRemovable = Math.max(remainingCount - 1, 1);
+    const content = `
+        <form class="mob-tokens-dialog mob-tokens-token-dialog">
+            <div class="form-group">
+                <label>${foundry.utils.escapeHTML(game.i18n.localize("MOBTOKENS.ButtonRemoveCreatures"))}</label>
+                <input type="number" name="removeCreatureCount" min="1" max="${maxRemovable}" value="1" step="1">
+            </div>
+        </form>
+    `;
+
+    openDialogCompat({
+        title: game.i18n.localize("MOBTOKENS.ButtonRemoveCreatures"),
+        content,
+        buttons: {
+            remove: {
+                icon: "<i class=\"fas fa-minus\"></i>",
+                label: game.i18n.localize("MOBTOKENS.ButtonRemove"),
+                callback: async (html) =>
+                {
+                    const rawValue = Number(getInputValue(html, "removeCreatureCount"));
+                    const removeCount = Math.floor(rawValue);
+                    if (!Number.isInteger(removeCount) || removeCount < 1 || removeCount > maxRemovable)
+                    {
+                        ui.notifications?.error(game.i18n.localize("MOBTOKENS.Errors.GroupRemoveInvalidCount"));
+                        return;
+                    }
+
+                    await removeCreaturesFromMobGroup(groupActor, removeCount);
+                }
+            },
+            cancel: {
+                icon: "<i class=\"fas fa-times\"></i>",
+                label: game.i18n.localize("MOBTOKENS.ButtonCancel")
+            }
+        },
+        default: "remove"
+    });
+}
+
+async function removeCreaturesFromMobGroup(groupActor, removeCount)
+{
+    const flags = getGroupFlags(groupActor);
+    const hpPerCreature = Math.max(Number(flags.hpPerCreature) || 0, 1);
+    const currentCreatureCount = Math.max(Number(flags.creatureCount) || 0, 0);
+    const currentRemainingCount = Math.max(Number(flags.remainingCount) || 0, 0);
+    const currentMaxGroupHP = Math.max(Number(flags.maxGroupHP) || 0, 0);
+    const currentGroupHP = Math.max(Number(flags.currentGroupHP) || 0, 0);
+
+    const safeRemoveCount = Math.min(removeCount, Math.max(currentRemainingCount - 1, 0));
+    if (safeRemoveCount < 1)
+    {
+        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.GroupRemoveNeedAtLeastOne"));
+        return;
+    }
+
+    const hpDelta = safeRemoveCount * hpPerCreature;
+    const nextCreatureCount = Math.max(currentCreatureCount - safeRemoveCount, 1);
+    const nextRemainingCount = Math.max(currentRemainingCount - safeRemoveCount, 1);
+    const nextMaxGroupHP = Math.max(currentMaxGroupHP - hpDelta, hpPerCreature);
+    const nextCurrentGroupHP = clampNumber(currentGroupHP - hpDelta, 0, nextMaxGroupHP);
+
+    const sourceActorName = String(flags.sourceActorName ?? groupActor.name ?? "Group");
+    const updates = {
+        [`flags.${FLAG_SCOPE}.creatureCount`]: nextCreatureCount,
+        [`flags.${FLAG_SCOPE}.remainingCount`]: nextRemainingCount,
+        [`flags.${FLAG_SCOPE}.maxGroupHP`]: nextMaxGroupHP,
+        [`flags.${FLAG_SCOPE}.currentGroupHP`]: nextCurrentGroupHP,
+        name: `${sourceActorName} x${nextRemainingCount}`,
+        "prototypeToken.name": `${sourceActorName} x${nextRemainingCount}`
+    };
+
+    const hpPaths = getHitPointPaths(groupActor.system ?? {});
+    if (hpPaths)
+    {
+        updates[hpPaths.current] = nextCurrentGroupHP;
+        updates[hpPaths.max] = nextMaxGroupHP;
+    }
+
+    await groupActor.update(updates);
+    ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.GroupCreaturesRemoved", {
+        count: safeRemoveCount,
+        name: groupActor.name
+    }));
+    refreshOpenGroupPanels(groupActor);
 }
 
 export function refreshGroupPanel(actor, html)

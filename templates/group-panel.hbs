@@ -1,5 +1,10 @@
 <section class="mob-tokens-panel">
-        <h3>{{localize "MOBTOKENS.PanelTitle"}}</h3>
+        <div class="mob-tokens-group-dropzone" data-ag-section="mob-dropzone">
+                <h3>{{localize "MOBTOKENS.PanelTitle"}}</h3>
+                {{#if isGM}}
+                <div class="mob-tokens-group-drop-hint">{{localize "MOBTOKENS.PanelMobDropHint"}}</div>
+                {{/if}}
+        </div>
         <div class="mob-tokens-grid">
                 <div><strong>{{localize "MOBTOKENS.PanelSourceActor"}}</strong><span
                                 data-ag-field="sourceActorName">{{sourceActorName}}</span></div>
@@ -27,11 +32,14 @@
                                 data-ag-field="moraleStatus">{{moraleStatus}}</span></div>
                 {{/if}}
         </div>
-        {{#if showMorale}}
         {{#if isGM}}
-        <div class="mob-tokens-actions" data-ag-section="morale-actions"><button type="button"
-                        class="mob-tokens-reset-morale mob-tokens-button">{{localize
-                        "MOBTOKENS.PanelResetMorale"}}</button></div>
-        {{/if}}
+        <div class="mob-tokens-actions mob-tokens-actions--dual" data-ag-section="mob-actions">
+                {{#if showMorale}}
+                <button type="button" class="mob-tokens-reset-morale mob-tokens-button">{{localize
+                        "MOBTOKENS.PanelResetMorale"}}</button>
+                {{/if}}
+                <button type="button" class="mob-tokens-button" data-ag-action="remove-mob-creatures">{{localize
+                        "MOBTOKENS.ButtonRemoveCreatures"}}</button>
+        </div>
         {{/if}}
 </section>
