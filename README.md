@@ -1,6 +1,6 @@
 # Mob Tokens
 
-Version: 0.7.3
+Version: 0.7.4
 
 Mob Tokens is a Foundry VTT v14 module that lets a GM represent multiple identical creatures as a single token on the canvas. It is aimed at large encounter management where token count, combat overhead, and scene clutter would otherwise slow play down.
 
@@ -68,6 +68,12 @@ Tracked values:
 - `isGroupActor`
 
 ## Recent Version Updates
+
+### v0.7.4
+
+- Removed localization-file dependency by embedding module UI text directly in code and templates.
+- Removed manifest `languages` registration and `lang/en.json` packaging requirements.
+- Hardened release packaging validation so install artifacts match manifest-referenced assets.
 
 ### v0.7.3
 

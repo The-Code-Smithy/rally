@@ -15,6 +15,7 @@ import { syncGroupActor } from "./actors/group-sync.js";
 import { removeTokenCountBadge, renderTokenCountBadge } from "./actors/actor-badge.js";
 import { ensureUniqueGroupActorToken } from "./actors/group-token-isolation.js";
 import { getSystemAdapter } from "./systems/system-adapter.js";
+import { t } from "./core/text.js";
 
 Hooks.once("init", () =>
 {
@@ -157,7 +158,7 @@ function addActorContextEntries(entryOptions)
 {
     if (!Array.isArray(entryOptions)) return;
 
-    const createLabel = game.i18n.localize("MOBTOKENS.ContextCreateGroup");
+    const createLabel = t("MOBTOKENS.ContextCreateGroup");
     if (!entryOptions.some((entry) => entry.label === createLabel || entry.name === createLabel))
     {
         entryOptions.push({
@@ -175,7 +176,7 @@ function addActorContextEntries(entryOptions)
                 const actor = getActorFromDirectoryLi(li);
                 if (!(actor instanceof Actor))
                 {
-                    ui.notifications?.error(game.i18n.localize("MOBTOKENS.Errors.ActorNotFound"));
+                    ui.notifications?.error(t("MOBTOKENS.Errors.ActorNotFound"));
                     return;
                 }
 
@@ -184,7 +185,7 @@ function addActorContextEntries(entryOptions)
         });
     }
 
-    const splitLabel = game.i18n.localize("MOBTOKENS.ContextSplitGroup");
+    const splitLabel = t("MOBTOKENS.ContextSplitGroup");
     if (!entryOptions.some((entry) => entry.label === splitLabel || entry.name === splitLabel))
     {
         entryOptions.push({
@@ -204,7 +205,7 @@ function addActorContextEntries(entryOptions)
                 const actor = getActorFromDirectoryLi(li);
                 if (!(actor instanceof Actor))
                 {
-                    ui.notifications?.error(game.i18n.localize("MOBTOKENS.Errors.ActorNotFound"));
+                    ui.notifications?.error(t("MOBTOKENS.Errors.ActorNotFound"));
                     return;
                 }
 
@@ -213,7 +214,7 @@ function addActorContextEntries(entryOptions)
         });
     }
 
-    const createPartyLabel = game.i18n.localize("MOBTOKENS.ContextCreatePartyGroup");
+    const createPartyLabel = t("MOBTOKENS.ContextCreatePartyGroup");
     if (!entryOptions.some((entry) => entry.label === createPartyLabel || entry.name === createPartyLabel))
     {
         entryOptions.push({
@@ -238,7 +239,7 @@ function addActorFolderContextEntries(entryOptions)
 {
     if (!Array.isArray(entryOptions)) return;
 
-    const createPartyFromFolderLabel = game.i18n.localize("MOBTOKENS.ContextCreatePartyGroupFromFolder");
+    const createPartyFromFolderLabel = t("MOBTOKENS.ContextCreatePartyGroupFromFolder");
     if (entryOptions.some((entry) => entry.label === createPartyFromFolderLabel || entry.name === createPartyFromFolderLabel)) return;
 
     entryOptions.push({
@@ -261,7 +262,7 @@ function addActorFolderContextEntries(entryOptions)
             const folder = getActorFolderFromDirectoryLi(li);
             if (!folder)
             {
-                ui.notifications?.error(game.i18n.localize("MOBTOKENS.Errors.ActorNotFound"));
+                ui.notifications?.error(t("MOBTOKENS.Errors.ActorNotFound"));
                 return;
             }
 
@@ -273,7 +274,7 @@ function addActorFolderContextEntries(entryOptions)
 
             if (actorsInFolder.length < 2)
             {
-                ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.InvalidPartyActorSelectionCount"));
+                ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidPartyActorSelectionCount"));
                 return;
             }
 
@@ -288,3 +289,4 @@ function isActorDirectoryApp(app)
     if (documentName === "actor") return true;
     return app?.collection === game.actors;
 }
+

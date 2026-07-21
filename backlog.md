@@ -1,13 +1,15 @@
 # Mob Tokens — Backlog
 
-## Ready To Ship (v0.7.2)
+## Ready To Ship (v0.7.4)
 
 - Enemy grouping workflow is stable: create/split flows, pooled HP handling, and group sheet interactions are in place.
 - Movement-only Party Proxy grouping is stable: create from selected tokens, create from Actor Directory picker/folder, and split back to members.
 - Party Proxy sheet UX is complete for current scope: member add/remove, drag/drop member add, and HP bar visibility.
 - Group UI codebase has been split into focused modules for dialogs, HUD actions, panel behavior, and actor operations.
 - UI Playwright tests were split into focused specs with shared helpers, and gate coverage now validates four critical flows.
-- Release baseline validated: gate suite passing on `0.7.2`.
+- Localization dependency removed from runtime and templates; UI copy is now bundled directly in module code.
+- Release packaging now validates manifest-referenced assets without requiring `lang/en.json`.
+- Release baseline validated: gate suite passing on `0.7.4`.
 
 ## Near Term
 

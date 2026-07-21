@@ -1,23 +1,21 @@
 <section class="mob-tokens-panel">
         <div class="mob-tokens-group-dropzone" data-ag-section="mob-dropzone">
-                <h3>{{localize "MOBTOKENS.PanelTitle"}}</h3>
+                <h3>Group Information</h3>
                 {{#if isGM}}
-                <div class="mob-tokens-group-drop-hint">{{localize "MOBTOKENS.PanelMobDropHint"}}</div>
+                <div class="mob-tokens-group-drop-hint">Drag the source actor (or same-source group actor) here to add
+                        creatures.</div>
                 {{/if}}
         </div>
         <div class="mob-tokens-grid">
-                <div><strong>{{localize "MOBTOKENS.PanelSourceActor"}}</strong><span
-                                data-ag-field="sourceActorName">{{sourceActorName}}</span></div>
-                <div><strong>{{localize "MOBTOKENS.PanelOriginalCount"}}</strong><span
-                                data-ag-field="creatureCount">{{creatureCount}}</span></div>
-                <div><strong>{{localize "MOBTOKENS.PanelRemainingCount"}}</strong><span
-                                data-ag-field="remainingCount">{{remainingCount}}</span></div>
-                <div><strong>{{localize "MOBTOKENS.PanelHPPerCreature"}}</strong><span
-                                data-ag-field="hpPerCreature">{{hpPerCreature}}</span></div>
-                <div><strong>{{localize "MOBTOKENS.PanelTotalHP"}}</strong><span
-                                data-ag-field="maxGroupHP">{{maxGroupHP}}</span></div>
+                <div><strong>Original Actor</strong><span data-ag-field="sourceActorName">{{sourceActorName}}</span>
+                </div>
+                <div><strong>Original Count</strong><span data-ag-field="creatureCount">{{creatureCount}}</span></div>
+                <div><strong>Remaining Count</strong><span data-ag-field="remainingCount">{{remainingCount}}</span>
+                </div>
+                <div><strong>HP Per Creature</strong><span data-ag-field="hpPerCreature">{{hpPerCreature}}</span></div>
+                <div><strong>Total HP</strong><span data-ag-field="maxGroupHP">{{maxGroupHP}}</span></div>
                 <div>
-                        <strong>{{localize "MOBTOKENS.PanelCurrentHP"}}</strong>
+                        <strong>Current HP</strong>
                         {{#if isGM}}
                         <div class="mob-tokens-inline-edit">
                                 <input type="text" inputmode="decimal" class="mob-tokens-current-hp-input"
@@ -28,18 +26,17 @@
                         {{/if}}
                 </div>
                 {{#if showMorale}}
-                <div data-ag-section="morale-row"><strong>{{localize "MOBTOKENS.PanelMorale"}}</strong><span
+                <div data-ag-section="morale-row"><strong>Morale</strong><span
                                 data-ag-field="moraleStatus">{{moraleStatus}}</span></div>
                 {{/if}}
         </div>
         {{#if isGM}}
         <div class="mob-tokens-actions mob-tokens-actions--dual" data-ag-section="mob-actions">
                 {{#if showMorale}}
-                <button type="button" class="mob-tokens-reset-morale mob-tokens-button">{{localize
-                        "MOBTOKENS.PanelResetMorale"}}</button>
+                <button type="button" class="mob-tokens-reset-morale mob-tokens-button">Reset Morale Check</button>
                 {{/if}}
-                <button type="button" class="mob-tokens-button" data-ag-action="remove-mob-creatures">{{localize
-                        "MOBTOKENS.ButtonRemoveCreatures"}}</button>
+                <button type="button" class="mob-tokens-button" data-ag-action="remove-mob-creatures">Remove
+                        Creatures</button>
         </div>
         {{/if}}
 </section>

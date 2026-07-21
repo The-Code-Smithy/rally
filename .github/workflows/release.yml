@@ -56,7 +56,6 @@ jobs:
             readme.html \
             changelog.md \
             LICENSE \
-            lang \
             scripts \
             styles \
             templates
@@ -70,7 +69,6 @@ jobs:
           unzip -Z1 module.zip | grep -Fxq "module.json"
           test "$(unzip -Z1 module.zip | grep -c '^module.json$')" = "1"
           unzip -p module.zip module.json | jq -e --arg version "$VERSION" '.version == $version' > /dev/null
-          unzip -Z1 module.zip | grep -Fxq "lang/en.json"
 
           # Validate all manifest-referenced files are present in the archive.
           while IFS= read -r path; do

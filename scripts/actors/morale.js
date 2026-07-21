@@ -1,13 +1,14 @@
 import { FLAG_SCOPE, MODULE_ID, UPDATE_GUARD } from "../core/constants.js";
 import { escapeHtml } from "../core/helpers.js";
+import { t, tf } from "../core/text.js";
 import { getGroupFlags, getMoraleTarget } from "./group-model.js";
 
 export function formatMoraleStatus(flags)
 {
-    if (flags.isRouting) return game.i18n.localize("MOBTOKENS.MoraleRouting");
-    if (flags.moralePassed === true) return game.i18n.localize("MOBTOKENS.MoraleSteady");
-    if (flags.moraleCheckedHalf) return game.i18n.localize("MOBTOKENS.MoraleChecked");
-    return game.i18n.localize("MOBTOKENS.MoralePending");
+    if (flags.isRouting) return t("MOBTOKENS.MoraleRouting");
+    if (flags.moralePassed === true) return t("MOBTOKENS.MoraleSteady");
+    if (flags.moraleCheckedHalf) return t("MOBTOKENS.MoraleChecked");
+    return t("MOBTOKENS.MoralePending");
 }
 
 export async function resetMoraleFlags(actor)
@@ -42,10 +43,10 @@ export async function maybeRunMoraleCheck(actor, { updates, previousHP, currentG
     updates[`flags.${FLAG_SCOPE}.isRouting`] = !passed;
 
     const outcome = passed
-        ? game.i18n.localize("MOBTOKENS.MoraleResultPass")
-        : game.i18n.localize("MOBTOKENS.MoraleResultFail");
+        ? t("MOBTOKENS.MoraleResultPass")
+        : t("MOBTOKENS.MoraleResultFail");
 
-    const moraleMessage = game.i18n.format("MOBTOKENS.MoraleChatMessage", {
+    const moraleMessage = tf("MOBTOKENS.MoraleChatMessage", {
         actorName: actor.name,
         rollTotal: roll.total,
         moraleTarget,
@@ -83,8 +84,9 @@ export async function maybeRunMoraleCheck(actor, { updates, previousHP, currentG
 
     if (!passed)
     {
-        ui.notifications?.warn(game.i18n.format("MOBTOKENS.MoraleNotificationRouting", {
+        ui.notifications?.warn(tf("MOBTOKENS.MoraleNotificationRouting", {
             actorName: actor.name
         }));
     }
 }
+

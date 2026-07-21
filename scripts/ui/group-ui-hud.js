@@ -6,6 +6,7 @@ import { createGroupActor } from "./group-ui-actors.js";
 import { openSplitGroupDialog } from "./group-ui-dialogs.js";
 import { applyOptionalActorNumericOverride, distributeHPAcrossSplits, getActorFolderOptions, getCreateDialogStatConfig, getFolderIdFromInput, parseOptionalNumericInput, parseSplitCounts, suggestSplitCounts } from "./group-ui-data-utils.js";
 import { getDialogContentRoot, getNamedInput, isCheckboxChecked, openDialogCompat, renderActorGrouperTemplate } from "./group-ui-dialog-utils.js";
+import { t, tf } from "../core/text.js";
 
 export function injectTokenHudGroupAction(token, html)
 {
@@ -30,7 +31,7 @@ export function injectTokenHudGroupAction(token, html)
         const createButton = createTokenHudControlButton({
             cssClass: "mob-tokens-create-group",
             action: "mob-tokens-create-group",
-            title: game.i18n.localize("MOBTOKENS.HudCreateGroupFromSelection"),
+            title: t("MOBTOKENS.HudCreateGroupFromSelection"),
             iconClass: "fa-people-group",
             onClick: async (event) =>
             {
@@ -49,7 +50,7 @@ export function injectTokenHudGroupAction(token, html)
         const createPartyButton = createTokenHudControlButton({
             cssClass: "mob-tokens-create-party-group",
             action: "mob-tokens-create-party-group",
-            title: game.i18n.localize("MOBTOKENS.HudCreatePartyGroupFromSelection"),
+            title: t("MOBTOKENS.HudCreatePartyGroupFromSelection"),
             iconClass: "fa-users",
             onClick: async (event) =>
             {
@@ -68,7 +69,7 @@ export function injectTokenHudGroupAction(token, html)
         const splitButton = createTokenHudControlButton({
             cssClass: "mob-tokens-split-group",
             action: "mob-tokens-split-group",
-            title: game.i18n.localize("MOBTOKENS.HudSplitGroupFromToken"),
+            title: t("MOBTOKENS.HudSplitGroupFromToken"),
             iconClass: "fa-code-branch",
             onClick: async (event) =>
             {
@@ -90,7 +91,7 @@ export function injectTokenHudGroupAction(token, html)
         const splitPartyButton = createTokenHudControlButton({
             cssClass: "mob-tokens-split-party-group",
             action: "mob-tokens-split-party-group",
-            title: game.i18n.localize("MOBTOKENS.HudSplitPartyGroupFromToken"),
+            title: t("MOBTOKENS.HudSplitPartyGroupFromToken"),
             iconClass: "fa-user-group",
             onClick: async (event) =>
             {
@@ -155,7 +156,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
     const tokenCount = selectedTokens.length;
     if (tokenCount < 2)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.InvalidTokenSelectionCount"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidTokenSelectionCount"));
         return null;
     }
 
@@ -166,7 +167,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
     const defaultGroupCount = 1;
     const folderOptions = getActorFolderOptions(defaultFolderId);
     const createStats = getCreateDialogStatConfig(sourceActor);
-    const createCountsHint = game.i18n.format("MOBTOKENS.DialogCreateCountsHint", { total: defaultCreatureCount });
+    const createCountsHint = tf("MOBTOKENS.DialogCreateCountsHint", { total: defaultCreatureCount });
     const content = await renderActorGrouperTemplate("dialog-create-group-from-tokens", {
         sourceActorName: sourceActor.name,
         defaultGroupName: defaultName,
@@ -184,12 +185,12 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
     });
 
     return openDialogCompat({
-        title: game.i18n.localize("MOBTOKENS.HudCreateGroupFromSelection"),
+        title: t("MOBTOKENS.HudCreateGroupFromSelection"),
         content,
         buttons: {
             create: {
                 icon: "<i class=\"fas fa-check\"></i>",
-                label: game.i18n.localize("MOBTOKENS.ButtonCreate"),
+                label: t("MOBTOKENS.ButtonCreate"),
                 callback: async (html) =>
                 {
                     const groupName = String(getInputValue(html, "groupName") ?? "").trim();
@@ -208,7 +209,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
 
                     if (!Number.isInteger(resultGroupCount) || resultGroupCount < 1 || resultGroupCount > creatureCount)
                     {
-                        ui.notifications?.error(game.i18n.localize("MOBTOKENS.Errors.InvalidSplitGroupCount"));
+                        ui.notifications?.error(t("MOBTOKENS.Errors.InvalidSplitGroupCount"));
                         return;
                     }
 
@@ -218,19 +219,19 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
                         const parsedCounts = parseSplitCounts(groupCountsRaw);
                         if (!parsedCounts.every((value) => Number.isInteger(value) && value > 0))
                         {
-                            ui.notifications?.error(game.i18n.localize("MOBTOKENS.Errors.InvalidSplitCountsFormat"));
+                            ui.notifications?.error(t("MOBTOKENS.Errors.InvalidSplitCountsFormat"));
                             return;
                         }
                         if (parsedCounts.length !== resultGroupCount)
                         {
-                            ui.notifications?.error(game.i18n.localize("MOBTOKENS.Errors.InvalidSplitCountsLength"));
+                            ui.notifications?.error(t("MOBTOKENS.Errors.InvalidSplitCountsLength"));
                             return;
                         }
 
                         const requestedTotal = parsedCounts.reduce((sum, value) => sum + value, 0);
                         if (requestedTotal !== creatureCount)
                         {
-                            ui.notifications?.error(game.i18n.format("MOBTOKENS.Errors.InvalidSplitCountsTotal", {
+                            ui.notifications?.error(tf("MOBTOKENS.Errors.InvalidSplitCountsTotal", {
                                 total: creatureCount
                             }));
                             return;
@@ -264,7 +265,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
 
                     if (createdActors.length === 0) return;
 
-                    ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.GroupsCreatedFromTokens", {
+                    ui.notifications?.info(tf("MOBTOKENS.Notifications.GroupsCreatedFromTokens", {
                         groups: createdActors.length,
                         count: selectedTokens.length
                     }));
@@ -275,7 +276,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
             },
             cancel: {
                 icon: "<i class=\"fas fa-times\"></i>",
-                label: game.i18n.localize("MOBTOKENS.ButtonCancel")
+                label: t("MOBTOKENS.ButtonCancel")
             }
         },
         default: "create",
@@ -338,37 +339,37 @@ async function openCreatePartyGroupDialog(selectedTokens, referenceToken)
     const tokenCount = Array.isArray(selectedTokens) ? selectedTokens.length : 0;
     if (tokenCount < 2)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.InvalidTokenSelectionCount"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidTokenSelectionCount"));
         return null;
     }
 
-    const defaultGroupName = game.i18n.format("MOBTOKENS.DialogPartyGroupDefaultName", { count: tokenCount });
+    const defaultGroupName = tf("MOBTOKENS.DialogPartyGroupDefaultName", { count: tokenCount });
     const content = `
         <form class="mob-tokens-dialog mob-tokens-token-dialog">
             <div class="form-group">
-                <label>${game.i18n.localize("MOBTOKENS.DialogSelectedTokenCount")}</label>
+                <label>${t("MOBTOKENS.DialogSelectedTokenCount")}</label>
                 <input type="number" value="${tokenCount}" disabled>
             </div>
             <div class="form-group">
-                <label>${game.i18n.localize("MOBTOKENS.DialogGroupName")}</label>
+                <label>${t("MOBTOKENS.DialogGroupName")}</label>
                 <input data-ag="create-party-group-name" type="text" name="groupName" value="${foundry.utils.escapeHTML(defaultGroupName)}" required>
             </div>
             <div class="form-group mob-tokens-checkbox-group">
                 <label>
                     <input data-ag="create-party-replace-selected-tokens" type="checkbox" name="replaceSelectedTokens" checked>
-                    ${game.i18n.localize("MOBTOKENS.DialogReplaceSelectedTokens")}
+                    ${t("MOBTOKENS.DialogReplaceSelectedTokens")}
                 </label>
             </div>
         </form>
     `;
 
     return openDialogCompat({
-        title: game.i18n.localize("MOBTOKENS.HudCreatePartyGroupFromSelection"),
+        title: t("MOBTOKENS.HudCreatePartyGroupFromSelection"),
         content,
         buttons: {
             create: {
                 icon: "<i class=\"fas fa-check\"></i>",
-                label: game.i18n.localize("MOBTOKENS.ButtonCreate"),
+                label: t("MOBTOKENS.ButtonCreate"),
                 callback: async (html) =>
                 {
                     const groupName = String(getInputValue(html, "groupName") ?? "").trim();
@@ -383,7 +384,7 @@ async function openCreatePartyGroupDialog(selectedTokens, referenceToken)
             },
             cancel: {
                 icon: "<i class=\"fas fa-times\"></i>",
-                label: game.i18n.localize("MOBTOKENS.ButtonCancel")
+                label: t("MOBTOKENS.ButtonCancel")
             }
         },
         default: "create"
@@ -472,7 +473,7 @@ async function replaceSelectedTokensWithGroups(selectedTokens, groupActors, refe
     const scene = canvas?.scene;
     if (!scene)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.NoActiveScene"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.NoActiveScene"));
         return;
     }
 
@@ -480,7 +481,7 @@ async function replaceSelectedTokensWithGroups(selectedTokens, groupActors, refe
     const anchorDocument = anchorToken?.document ?? null;
     if (!anchorDocument)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.TokenNotFound"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.TokenNotFound"));
         return;
     }
 
@@ -505,3 +506,4 @@ async function replaceSelectedTokensWithGroups(selectedTokens, groupActors, refe
         await scene.deleteEmbeddedDocuments("Token", deleteIds);
     }
 }
+

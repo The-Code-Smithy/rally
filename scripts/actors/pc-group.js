@@ -1,5 +1,6 @@
 import { FLAG_SCOPE, GROUP_MODE_PARTY_PROXY } from "../core/constants.js";
 import { createWallAwareTokenDataForActors } from "../core/token-placement.js";
+import { t, tf } from "../core/text.js";
 import { getGroupFlags, isGroupActor } from "./group-model.js";
 
 export function getPartyProxyMemberActors(groupActor)
@@ -17,7 +18,7 @@ export async function setPartyProxyMemberActors(groupActor, memberActors)
         .filter((actor) => actor instanceof Actor && !isGroupActor(actor));
     if (resolvedMembers.length < 1)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.InvalidPartyActorSelectionCount"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidPartyActorSelectionCount"));
         return false;
     }
 
@@ -60,7 +61,7 @@ export async function createPartyProxyGroupActor(selectedTokens, {
 
     if (tokenEntries.length < 2)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.InvalidTokenSelectionCount"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidTokenSelectionCount"));
         return null;
     }
 
@@ -90,7 +91,7 @@ export async function createPartyProxyGroupActor(selectedTokens, {
         }
     }
 
-    ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.PartyGroupCreated", {
+    ui.notifications?.info(tf("MOBTOKENS.Notifications.PartyGroupCreated", {
         name: result.actor.name,
         count: tokenEntries.length
     }));
@@ -109,13 +110,13 @@ export async function createPartyProxyGroupFromActors(memberActors, {
     const actors = (memberActors ?? []).filter((actor) => actor instanceof Actor && !isGroupActor(actor));
     if (actors.length < 2)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.InvalidPartyActorSelectionCount"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidPartyActorSelectionCount"));
         return null;
     }
 
     const sourceActor = actors[0];
     const resolvedGroupName = String(groupName ?? "").trim()
-        || game.i18n.format("MOBTOKENS.DialogPartyGroupDefaultName", { count: actors.length });
+        || tf("MOBTOKENS.DialogPartyGroupDefaultName", { count: actors.length });
     const actorData = sourceActor.toObject();
     delete actorData._id;
     actorData.name = resolvedGroupName;
@@ -157,7 +158,7 @@ export async function createPartyProxyGroupFromActors(memberActors, {
     {
         if (!scene)
         {
-            ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.NoActiveScene"));
+            ui.notifications?.warn(t("MOBTOKENS.Errors.NoActiveScene"));
         }
         else
         {
@@ -182,7 +183,7 @@ export async function createPartyProxyGroupFromActors(memberActors, {
 
     if (notify)
     {
-        ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.PartyGroupCreated", {
+        ui.notifications?.info(tf("MOBTOKENS.Notifications.PartyGroupCreated", {
             name: createdActor.name,
             count: actors.length
         }));
@@ -199,11 +200,11 @@ async function placePartyProxyTokenByClick(actor, scene)
     const stage = canvas?.app?.stage;
     if (!stage)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.NoActiveScene"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.NoActiveScene"));
         return null;
     }
 
-    ui.notifications?.info(game.i18n.localize("MOBTOKENS.Notifications.ClickToPlacePartyProxy"));
+    ui.notifications?.info(t("MOBTOKENS.Notifications.ClickToPlacePartyProxy"));
 
     const preview = await createPartyProxyPlacementPreview(actor);
 
@@ -404,7 +405,7 @@ export async function splitPartyProxyGroupActor(groupActor, referenceToken)
     const scene = canvas?.scene;
     if (!scene)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.NoActiveScene"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.NoActiveScene"));
         return;
     }
 
@@ -412,7 +413,7 @@ export async function splitPartyProxyGroupActor(groupActor, referenceToken)
     const members = Array.isArray(flags.memberTokens) ? flags.memberTokens : [];
     if (members.length < 1)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.PartyGroupMembersMissing"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.PartyGroupMembersMissing"));
         return;
     }
 
@@ -421,7 +422,7 @@ export async function splitPartyProxyGroupActor(groupActor, referenceToken)
         ?? null;
     if (!anchorDocument)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.TokenNotFound"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.TokenNotFound"));
         return;
     }
 
@@ -444,7 +445,7 @@ export async function splitPartyProxyGroupActor(groupActor, referenceToken)
     const [anchorMemberActor, ...remainingMemberActors] = memberActors;
     if (!(anchorMemberActor instanceof Actor))
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.PartyGroupMembersMissing"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.PartyGroupMembersMissing"));
         return;
     }
 
@@ -464,7 +465,7 @@ export async function splitPartyProxyGroupActor(groupActor, referenceToken)
 
     if ((tokenData.length + 1) < 1)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.PartyGroupMembersMissing"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.PartyGroupMembersMissing"));
         return;
     }
 
@@ -475,7 +476,7 @@ export async function splitPartyProxyGroupActor(groupActor, referenceToken)
 
     await groupActor.delete({ deleteAllTokens: false });
 
-    ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.PartyGroupSplit", {
+    ui.notifications?.info(tf("MOBTOKENS.Notifications.PartyGroupSplit", {
         count: tokenData.length + 1
     }));
 }
@@ -501,3 +502,4 @@ function buildPartyProxyOwnership(actors)
 
     return ownership;
 }
+

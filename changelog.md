@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.7.4
+
+- Removed language-file dependency by inlining module UI copy into code and templates.
+- Removed `languages` manifest registration and deleted `lang/en.json`.
+- Updated release packaging validation to match manifest-referenced assets and prevent install-time missing-file failures.
+
 ## 0.7.3
 
 - Added mob-group panel drag-and-drop add flow (source actor and same-source mob groups) for parity with party add behavior.

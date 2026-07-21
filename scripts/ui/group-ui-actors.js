@@ -1,6 +1,7 @@
 import { FLAG_SCOPE, GROUP_MODE_MOB } from "../core/constants.js";
 import { clampNumber } from "../core/helpers.js";
 import { createWallAwareTokenDataForActors } from "../core/token-placement.js";
+import { t, tf } from "../core/text.js";
 import { applyHPUpdate, calculateRemainingCount, formatGroupName, getGroupFlags, getHitPointPaths } from "../actors/group-model.js";
 import { applyOptionalActorNumericOverride, distributeHPAcrossSplits } from "./group-ui-data-utils.js";
 
@@ -22,13 +23,13 @@ export async function createGroupActor(sourceActor, {
 {
     if (!Number.isInteger(creatureCount) || creatureCount < 1)
     {
-        ui.notifications?.error(game.i18n.localize("MOBTOKENS.Errors.InvalidCreatureCount"));
+        ui.notifications?.error(t("MOBTOKENS.Errors.InvalidCreatureCount"));
         return null;
     }
 
     if (!Number.isFinite(hpPerCreature) || hpPerCreature < 1)
     {
-        ui.notifications?.error(game.i18n.localize("MOBTOKENS.Errors.InvalidHPPerCreature"));
+        ui.notifications?.error(t("MOBTOKENS.Errors.InvalidHPPerCreature"));
         return null;
     }
 
@@ -81,7 +82,7 @@ export async function createGroupActor(sourceActor, {
 
     if (notify)
     {
-        ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.GroupCreated", {
+        ui.notifications?.info(tf("MOBTOKENS.Notifications.GroupCreated", {
             name: createdActor.name
         }));
     }
@@ -154,7 +155,7 @@ export async function splitGroupActor(groupActor, splitCounts, options = {})
         await placeCreatedSplitTokens(createdActors, options?.referenceToken);
     }
 
-    ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.GroupSplit", {
+    ui.notifications?.info(tf("MOBTOKENS.Notifications.GroupSplit", {
         name: groupActor.name,
         count: splitCounts.length
     }));
@@ -178,3 +179,4 @@ async function placeCreatedSplitTokens(createdActors, referenceToken)
         await scene.createEmbeddedDocuments("Token", tokenData);
     }
 }
+

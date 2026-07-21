@@ -1,4 +1,4 @@
-{
+const TEXT = {
     "MOBTOKENS.ContextCreateGroup": "Create Group",
     "MOBTOKENS.ContextCreatePartyGroup": "Create Party Group",
     "MOBTOKENS.ContextCreatePartyGroupFromFolder": "Create Party Group From Folder",
@@ -106,4 +106,15 @@
     "MOBTOKENS.Errors.InvalidSplitCountsFormat": "Split counts must be whole numbers greater than 0.",
     "MOBTOKENS.Errors.InvalidSplitCountsLength": "You must provide one count value per resulting group.",
     "MOBTOKENS.Errors.InvalidSplitCountsTotal": "Split counts must add up to {total}."
+};
+
+export function t(key)
+{
+    return TEXT[key] ?? key;
+}
+
+export function tf(key, values = {})
+{
+    const template = t(key);
+    return String(template).replace(/\{(\w+)\}/g, (_match, token) => String(values?.[token] ?? `{${token}}`));
 }

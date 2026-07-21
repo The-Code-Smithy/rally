@@ -8,7 +8,7 @@
 
 <body>
   <h1>Mob Tokens</h1>
-  <p><strong>Version:</strong> 0.7.3</p>
+  <p><strong>Version:</strong> 0.7.4</p>
   <p>Mob Tokens is a Foundry VTT v14 module that lets a GM represent multiple identical creatures as a single token on
     the canvas. It is aimed at large encounter management where token count, combat overhead, and scene clutter would
     otherwise slow play down.</p>
@@ -84,6 +84,13 @@
   </ul>
 
   <h2>Recent Version Updates</h2>
+  <h3>v0.7.4</h3>
+  <ul>
+    <li>Removed localization-file dependency by embedding module UI text directly in code and templates.</li>
+    <li>Removed manifest <code>languages</code> registration and <code>lang/en.json</code> packaging requirements.</li>
+    <li>Hardened release packaging validation so install artifacts match manifest-referenced assets.</li>
+  </ul>
+
   <h3>v0.7.3</h3>
   <ul>
     <li>Added mob-group sheet drag-and-drop add flow for source actor and same-source mob groups.</li>

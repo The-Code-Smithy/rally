@@ -4,6 +4,7 @@ import { getGroupFlags, getHitPointPaths, isGroupActor, isPartyProxyGroupActor }
 import { formatMoraleStatus, resetMoraleFlags } from "../actors/morale.js";
 import { getPartyProxyMemberActors, setPartyProxyMemberActors } from "../actors/pc-group.js";
 import { getSystemAdapter } from "../systems/system-adapter.js";
+import { t, tf } from "../core/text.js";
 import { resolveFirstNumericPath } from "./group-ui-data-utils.js";
 import { openDialogCompat, renderActorGrouperTemplate } from "./group-ui-dialog-utils.js";
 
@@ -84,7 +85,7 @@ export function wireGroupPanelActions(actor, html)
             if (!game.user?.isGM) return;
 
             await resetMoraleFlags(actor);
-            ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.MoraleReset", {
+            ui.notifications?.info(tf("MOBTOKENS.Notifications.MoraleReset", {
                 name: actor.name
             }));
             refreshOpenGroupPanels(actor);
@@ -179,7 +180,7 @@ function wireMobGroupPanelActions(actor, panel)
             const droppedActors = await getDroppedActorsFromEvent(event);
             if (droppedActors.length < 1)
             {
-                ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.MobDropActorsOnly"));
+                ui.notifications?.warn(t("MOBTOKENS.Errors.MobDropActorsOnly"));
                 return;
             }
 
@@ -211,7 +212,7 @@ function wireMobGroupPanelActions(actor, panel)
 
             if (addedCreatureCount < 1)
             {
-                ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.MobDropSourceOnly"));
+                ui.notifications?.warn(t("MOBTOKENS.Errors.MobDropSourceOnly"));
                 return;
             }
 
@@ -245,7 +246,7 @@ function wireMobGroupPanelActions(actor, panel)
 
             await actor.update(updates);
 
-            ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.GroupCreaturesAdded", {
+            ui.notifications?.info(tf("MOBTOKENS.Notifications.GroupCreaturesAdded", {
                 count: addedCreatureCount,
                 name: actor.name
             }));
@@ -260,7 +261,7 @@ async function openRemoveMobCreaturesDialog(groupActor)
     const remainingCount = Math.max(Number(flags.remainingCount) || 0, 0);
     if (remainingCount <= 1)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.GroupRemoveNeedAtLeastOne"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.GroupRemoveNeedAtLeastOne"));
         return;
     }
 
@@ -268,26 +269,26 @@ async function openRemoveMobCreaturesDialog(groupActor)
     const content = `
         <form class="mob-tokens-dialog mob-tokens-token-dialog">
             <div class="form-group">
-                <label>${foundry.utils.escapeHTML(game.i18n.localize("MOBTOKENS.ButtonRemoveCreatures"))}</label>
+                <label>${foundry.utils.escapeHTML(t("MOBTOKENS.ButtonRemoveCreatures"))}</label>
                 <input type="number" name="removeCreatureCount" min="1" max="${maxRemovable}" value="1" step="1">
             </div>
         </form>
     `;
 
     openDialogCompat({
-        title: game.i18n.localize("MOBTOKENS.ButtonRemoveCreatures"),
+        title: t("MOBTOKENS.ButtonRemoveCreatures"),
         content,
         buttons: {
             remove: {
                 icon: "<i class=\"fas fa-minus\"></i>",
-                label: game.i18n.localize("MOBTOKENS.ButtonRemove"),
+                label: t("MOBTOKENS.ButtonRemove"),
                 callback: async (html) =>
                 {
                     const rawValue = Number(getInputValue(html, "removeCreatureCount"));
                     const removeCount = Math.floor(rawValue);
                     if (!Number.isInteger(removeCount) || removeCount < 1 || removeCount > maxRemovable)
                     {
-                        ui.notifications?.error(game.i18n.localize("MOBTOKENS.Errors.GroupRemoveInvalidCount"));
+                        ui.notifications?.error(t("MOBTOKENS.Errors.GroupRemoveInvalidCount"));
                         return;
                     }
 
@@ -296,7 +297,7 @@ async function openRemoveMobCreaturesDialog(groupActor)
             },
             cancel: {
                 icon: "<i class=\"fas fa-times\"></i>",
-                label: game.i18n.localize("MOBTOKENS.ButtonCancel")
+                label: t("MOBTOKENS.ButtonCancel")
             }
         },
         default: "remove"
@@ -315,7 +316,7 @@ async function removeCreaturesFromMobGroup(groupActor, removeCount)
     const safeRemoveCount = Math.min(removeCount, Math.max(currentRemainingCount - 1, 0));
     if (safeRemoveCount < 1)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.GroupRemoveNeedAtLeastOne"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.GroupRemoveNeedAtLeastOne"));
         return;
     }
 
@@ -343,7 +344,7 @@ async function removeCreaturesFromMobGroup(groupActor, removeCount)
     }
 
     await groupActor.update(updates);
-    ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.GroupCreaturesRemoved", {
+    ui.notifications?.info(tf("MOBTOKENS.Notifications.GroupCreaturesRemoved", {
         count: safeRemoveCount,
         name: groupActor.name
     }));
@@ -472,11 +473,11 @@ function refreshPartyProxyPanel(actor, panel)
     const members = getPartyProxyMemberActors(actor).map((memberActor) => buildPartyMemberDisplayData(memberActor));
     if (members.length < 1)
     {
-        membersHost.innerHTML = `<div class="mob-tokens-party-member-empty">${foundry.utils.escapeHTML(game.i18n.localize("MOBTOKENS.PanelPartyNoMembers"))}</div>`;
+        membersHost.innerHTML = `<div class="mob-tokens-party-member-empty">${foundry.utils.escapeHTML(t("MOBTOKENS.PanelPartyNoMembers"))}</div>`;
         return;
     }
 
-    const removeLabel = foundry.utils.escapeHTML(game.i18n.localize("MOBTOKENS.ButtonRemove"));
+    const removeLabel = foundry.utils.escapeHTML(t("MOBTOKENS.ButtonRemove"));
     membersHost.innerHTML = members.map((member) => `
         <div class="mob-tokens-party-member-row" data-ag-party-member-row="${foundry.utils.escapeHTML(member.actorId)}">
             <img class="mob-tokens-party-member-portrait" src="${foundry.utils.escapeHTML(member.img)}" alt="${foundry.utils.escapeHTML(member.name)}">
@@ -548,7 +549,7 @@ function wirePartyProxyPanelActions(actor, panel)
             const droppedActors = await getDroppedActorsFromEvent(event);
             if (droppedActors.length < 1)
             {
-                ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.PartyDropActorsOnly"));
+                ui.notifications?.warn(t("MOBTOKENS.Errors.PartyDropActorsOnly"));
                 return;
             }
 
@@ -562,7 +563,7 @@ function wirePartyProxyPanelActions(actor, panel)
 
             if (actorsToAdd.length < 1)
             {
-                ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.PartyDropNoNewMembers"));
+                ui.notifications?.warn(t("MOBTOKENS.Errors.PartyDropNoNewMembers"));
                 return;
             }
 
@@ -570,7 +571,7 @@ function wirePartyProxyPanelActions(actor, panel)
             const updated = await setPartyProxyMemberActors(actor, nextMembers);
             if (!updated) return;
 
-            ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.PartyMembersAdded", {
+            ui.notifications?.info(tf("MOBTOKENS.Notifications.PartyMembersAdded", {
                 count: actorsToAdd.length
             }));
             refreshOpenGroupPanels(actor);
@@ -610,7 +611,7 @@ function wirePartyProxyPanelActions(actor, panel)
             const nextMembers = currentMembers.filter((memberActor) => String(memberActor.id) !== actorId);
             if (nextMembers.length < 1)
             {
-                ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.PartyGroupNeedsOneMember"));
+                ui.notifications?.warn(t("MOBTOKENS.Errors.PartyGroupNeedsOneMember"));
                 return;
             }
 
@@ -720,7 +721,7 @@ async function openAddPartyMembersDialog(groupActor)
 
     if (candidates.length < 1)
     {
-        ui.notifications?.warn(game.i18n.localize("MOBTOKENS.Errors.PartyGroupNoEligibleMembersToAdd"));
+        ui.notifications?.warn(t("MOBTOKENS.Errors.PartyGroupNoEligibleMembersToAdd"));
         return;
     }
 
@@ -735,8 +736,8 @@ async function openAddPartyMembersDialog(groupActor)
     const content = `
         <form class="mob-tokens-dialog mob-tokens-token-dialog mob-tokens-party-actors-dialog">
             <div class="form-group">
-                <label>${game.i18n.localize("MOBTOKENS.DialogPartyActorSearch")}</label>
-                <input data-ag="party-actor-filter" type="text" autocomplete="off" placeholder="${foundry.utils.escapeHTML(game.i18n.localize("MOBTOKENS.DialogPartyActorSearchPlaceholder"))}">
+                <label>${t("MOBTOKENS.DialogPartyActorSearch")}</label>
+                <input data-ag="party-actor-filter" type="text" autocomplete="off" placeholder="${foundry.utils.escapeHTML(t("MOBTOKENS.DialogPartyActorSearchPlaceholder"))}">
             </div>
             <div class="mob-tokens-party-actor-list" data-ag="party-actor-list">
                 ${rows}
@@ -745,12 +746,12 @@ async function openAddPartyMembersDialog(groupActor)
     `;
 
     openDialogCompat({
-        title: game.i18n.localize("MOBTOKENS.DialogAddPartyMembersTitle"),
+        title: t("MOBTOKENS.DialogAddPartyMembersTitle"),
         content,
         buttons: {
             add: {
                 icon: "<i class=\"fas fa-plus\"></i>",
-                label: game.i18n.localize("MOBTOKENS.ButtonAddMembers"),
+                label: t("MOBTOKENS.ButtonAddMembers"),
                 callback: async (html) =>
                 {
                     const root = html instanceof HTMLElement ? html : html?.[0];
@@ -768,7 +769,7 @@ async function openAddPartyMembersDialog(groupActor)
                     const updated = await setPartyProxyMemberActors(groupActor, mergedMembers);
                     if (!updated) return;
 
-                    ui.notifications?.info(game.i18n.format("MOBTOKENS.Notifications.PartyMembersAdded", {
+                    ui.notifications?.info(tf("MOBTOKENS.Notifications.PartyMembersAdded", {
                         count: selectedActors.length
                     }));
                     refreshOpenGroupPanels(groupActor);
@@ -776,7 +777,7 @@ async function openAddPartyMembersDialog(groupActor)
             },
             cancel: {
                 icon: "<i class=\"fas fa-times\"></i>",
-                label: game.i18n.localize("MOBTOKENS.ButtonCancel")
+                label: t("MOBTOKENS.ButtonCancel")
             }
         },
         default: "add",
@@ -819,7 +820,7 @@ async function applyCurrentHPFromPanel(actor, panel)
     const requestedHP = parseCurrentHPInput(hpInput.value, existingCurrentHP);
     if (!Number.isFinite(requestedHP))
     {
-        ui.notifications?.error(game.i18n.localize("MOBTOKENS.Errors.InvalidCurrentHP"));
+        ui.notifications?.error(t("MOBTOKENS.Errors.InvalidCurrentHP"));
         refreshOpenGroupPanels(actor);
         return;
     }
@@ -883,3 +884,4 @@ function shouldDisplayMoraleUI()
         return false;
     }
 }
+

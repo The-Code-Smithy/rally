@@ -1,5 +1,6 @@
 import { clampNumber } from "../core/helpers.js";
 import { getSystemAdapter } from "../systems/system-adapter.js";
+import { t } from "../core/text.js";
 
 export function getCreateDialogStatConfig(actor)
 {
@@ -75,7 +76,7 @@ export function getActorFolderOptions(defaultFolderId = "")
 {
     const options = [{
         id: "",
-        label: game.i18n.localize("MOBTOKENS.DialogFolderRoot"),
+        label: t("MOBTOKENS.DialogFolderRoot"),
         selected: !defaultFolderId
     }];
 
@@ -144,3 +145,4 @@ export function distributeHPAcrossSplits(totalCurrentHP, splitCounts, hpPerCreat
         return assigned;
     });
 }
+
