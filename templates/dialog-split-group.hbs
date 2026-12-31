@@ -1,27 +1,24 @@
-<form class="rally-dialog rally-split-dialog">
-    <div class="form-group">
-        <label>Source Actor</label>
-        <input type="text" value="{{sourceActorName}}" disabled>
-    </div>
-    <div class="form-group">
-        <label>Current Surviving Count</label>
-        <input type="number" value="{{totalCount}}" disabled>
-    </div>
-    <div class="form-group">
-        <label>Number of Resulting Groups</label>
-        <input data-ag="split-group-count" type="number" name="splitGroupCount" value="{{defaultGroups}}" min="2"
-            max="{{totalCount}}" step="1" required>
-    </div>
-    <div class="form-group">
-        <label>Counts Per Group</label>
-        <input data-ag="split-counts" type="text" name="splitCounts" value="{{defaultCounts}}" required>
-        <p class="notes">{{splitCountsHint}}</p>
-    </div>
-    <div class="form-group rally-checkbox-group">
-        <label>
-            <input data-ag="split-individuals" type="checkbox" name="splitIndividuals">
-            Split into individual actors
-        </label>
-        <p class="notes">Creates one actor per surviving creature (for example, 6 becomes 1, 1, 1, 1, 1, 1).</p>
-    </div>
+<form class="rally-dialog rally-form">
+    <p class="rally-form-summary"><strong>{{sourceActorName}}</strong> &middot; {{totalCount}} surviving</p>
+
+    <fieldset>
+        <legend>New Groups</legend>
+        <div class="rally-form-row">
+            <label class="rally-field">
+                <span>Number of Groups</span>
+                <input data-ag="split-group-count" type="number" name="splitGroupCount" value="{{defaultGroups}}"
+                    min="2" max="{{totalCount}}" step="1" required>
+            </label>
+            <label class="rally-field">
+                <span>Counts Per Group</span>
+                <input data-ag="split-counts" type="text" name="splitCounts" value="{{defaultCounts}}" required>
+            </label>
+        </div>
+        <p class="rally-form-note">{{splitCountsHint}}</p>
+    </fieldset>
+
+    <label class="rally-form-check">
+        <input data-ag="split-individuals" type="checkbox" name="splitIndividuals">
+        <span>Split into individual actors, one per surviving creature</span>
+    </label>
 </form>

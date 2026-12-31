@@ -1,60 +1,68 @@
-<form class="rally-dialog rally-token-dialog">
-    <div class="form-group">
-        <label>Source Actor</label>
-        <input type="text" value="{{sourceActorName}}" disabled>
-    </div>
-    <div class="form-group">
-        <label>Group Name</label>
-        <input data-ag="create-group-name" type="text" name="groupName" value="{{defaultGroupName}}" required>
-    </div>
-    <div class="form-group">
-        <label>Actor Folder</label>
-        <select data-ag="create-target-folder" name="targetFolder">
-            {{#each folderOptions}}
-            <option value="{{id}}" {{#if selected}} selected{{/if}}>{{label}}</option>
-            {{/each}}
-        </select>
-    </div>
-    <div class="form-group">
-        <label>Selected Token Count</label>
-        <input type="number" value="{{tokenCount}}" disabled>
-    </div>
-    <div class="form-group">
-        <label>Creature Count</label>
-        <input data-ag="create-creature-count" type="number" name="creatureCount" value="{{defaultCreatureCount}}"
-            min="1" step="1" required>
-    </div>
-    <div class="form-group">
-        <label>Number of Resulting Groups</label>
-        <input data-ag="create-result-group-count" type="number" name="resultGroupCount" value="{{defaultGroupCount}}"
-            min="1" max="{{maxResultGroupCount}}" step="1" required>
-    </div>
-    <div class="form-group">
-        <label>Counts Per Group</label>
-        <input data-ag="create-group-counts" type="text" name="groupCounts" value="{{defaultCreatureCount}}" required>
-        <p class="notes">{{createCountsHint}}</p>
-    </div>
-    <div class="form-group">
-        <label>HP Per Creature</label>
-        <input data-ag="create-hp-per-creature" type="number" name="hpPerCreature" value="{{defaultHP}}" min="1"
-            step="1" required>
-    </div>
-    {{#if showMoraleField}}
-    <div class="form-group">
-        <label>Morale</label>
-        <input data-ag="create-morale" type="number" name="morale" value="{{defaultMorale}}" step="1">
-    </div>
-    {{/if}}
-    {{#if showArmorClassField}}
-    <div class="form-group">
-        <label>Armor Class</label>
-        <input data-ag="create-ac" type="number" name="armorClass" value="{{defaultArmorClass}}" step="1">
-    </div>
-    {{/if}}
-    <div class="form-group rally-checkbox-group">
-        <label>
-            <input data-ag="create-replace-selected-tokens" type="checkbox" name="replaceSelectedTokens" checked>
-            Replace selected tokens with the new group token
+<form class="rally-dialog rally-form">
+    <p class="rally-form-summary"><strong>{{sourceActorName}}</strong> &middot; {{tokenCount}} tokens selected</p>
+
+    <div class="rally-form-row">
+        <label class="rally-field">
+            <span>Group Name</span>
+            <input data-ag="create-group-name" type="text" name="groupName" value="{{defaultGroupName}}" required>
+        </label>
+        <label class="rally-field">
+            <span>Actor Folder</span>
+            <select data-ag="create-target-folder" name="targetFolder">
+                {{#each folderOptions}}
+                <option value="{{id}}" {{#if selected}} selected{{/if}}>{{label}}</option>
+                {{/each}}
+            </select>
         </label>
     </div>
+
+    <fieldset>
+        <legend>Creatures</legend>
+        <div class="rally-form-row">
+            <label class="rally-field">
+                <span>Creature Count</span>
+                <input data-ag="create-creature-count" type="number" name="creatureCount"
+                    value="{{defaultCreatureCount}}" min="1" step="1" required>
+            </label>
+            <label class="rally-field">
+                <span>Number of Groups</span>
+                <input data-ag="create-result-group-count" type="number" name="resultGroupCount"
+                    value="{{defaultGroupCount}}" min="1" max="{{maxResultGroupCount}}" step="1" required>
+            </label>
+            <label class="rally-field">
+                <span>Counts Per Group</span>
+                <input data-ag="create-group-counts" type="text" name="groupCounts" value="{{defaultCreatureCount}}"
+                    required>
+            </label>
+        </div>
+        <p class="rally-form-note" data-ag="create-counts-hint">{{createCountsHint}}</p>
+    </fieldset>
+
+    <fieldset>
+        <legend>Stats</legend>
+        <div class="rally-form-row">
+            <label class="rally-field">
+                <span>HP Per Creature</span>
+                <input data-ag="create-hp-per-creature" type="number" name="hpPerCreature" value="{{defaultHP}}"
+                    min="1" step="1" required>
+            </label>
+            {{#if showArmorClassField}}
+            <label class="rally-field">
+                <span>Armor Class</span>
+                <input data-ag="create-ac" type="number" name="armorClass" value="{{defaultArmorClass}}" step="1">
+            </label>
+            {{/if}}
+            {{#if showMoraleField}}
+            <label class="rally-field">
+                <span>Morale</span>
+                <input data-ag="create-morale" type="number" name="morale" value="{{defaultMorale}}" step="1">
+            </label>
+            {{/if}}
+        </div>
+    </fieldset>
+
+    <label class="rally-form-check">
+        <input data-ag="create-replace-selected-tokens" type="checkbox" name="replaceSelectedTokens" checked>
+        <span>Replace selected tokens with the new group token</span>
+    </label>
 </form>

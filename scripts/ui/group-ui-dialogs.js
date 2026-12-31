@@ -258,7 +258,7 @@ export async function openSplitGroupDialog(groupActor, options = {})
 
     const defaultGroups = 2;
     const defaultCounts = suggestSplitCounts(totalCount, defaultGroups);
-    const splitCountsHint = tf("RALLY.DialogSplitCountsHint", { total: totalCount });
+    const splitCountsHint = tf("RALLY.DialogSplitCountsHint", { total: totalCount, example: defaultCounts });
     const content = await renderRallyTemplate("dialog-split-group", {
         sourceActorName: groupActor.name,
         totalCount,

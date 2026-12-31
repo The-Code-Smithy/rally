@@ -179,7 +179,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
     const defaultGroupCount = 1;
     const folderOptions = getActorFolderOptions(defaultFolderId);
     const createStats = getCreateDialogStatConfig(sourceActor);
-    const createCountsHint = tf("RALLY.DialogCreateCountsHint", { total: defaultCreatureCount });
+    const getCountsHint = (total) => tf("RALLY.DialogCreateCountsHint", { total, example: suggestSplitCounts(total, 2) });
     const content = await renderRallyTemplate("dialog-create-group-from-tokens", {
         sourceActorName: sourceActor.name,
         defaultGroupName: defaultName,
@@ -188,7 +188,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
         defaultGroupCount,
         defaultHP,
         maxResultGroupCount: defaultCreatureCount,
-        createCountsHint,
+        createCountsHint: getCountsHint(defaultCreatureCount),
         folderOptions,
         showMoraleField: createStats.showMoraleField,
         defaultMorale: createStats.defaultMorale,
@@ -313,6 +313,8 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
             const refreshGroupCounts = () =>
             {
                 const total = Math.max(Number(countInput.value) || 1, 1);
+                const hint = root.querySelector("[data-ag='create-counts-hint']");
+                if (hint) hint.textContent = getCountsHint(total);
                 const requestedGroups = Math.max(Number(resultGroupCountInput.value) || 1, 1);
                 const normalizedGroups = clampNumber(Math.round(requestedGroups), 1, total);
                 resultGroupCountInput.value = String(normalizedGroups);
