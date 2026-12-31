@@ -1,10 +1,10 @@
 import { clampNumber, getInputValue, getRootElement } from "../core/helpers.js";
 import { createWallAwareTokenDataForActors } from "../core/token-placement.js";
-import { formatGroupName, getDefaultHPPerCreature, getGroupFlags, getHitPointPaths, getSourceActorId, isGroupActor, isPartyProxyGroupActor, numberCustomName, parseCustomName } from "../actors/group-model.js";
+import { formatGroupName, getDefaultHPPerCreature, getGroupFlags, getSourceActorId, isGroupActor, isPartyProxyGroupActor, numberCustomName, parseCustomName } from "../actors/group-model.js";
 import { createPartyProxyGroupActor, splitPartyProxyGroupActor } from "../actors/pc-group.js";
 import { createGroupActor } from "./group-ui-actors.js";
 import { openSplitGroupDialog } from "./group-ui-dialogs.js";
-import { applyOptionalActorNumericOverride, distributeHPAcrossSplits, getActorFolderOptions, getCreateDialogStatConfig, getFolderIdFromInput, parseOptionalNumericInput, parseSplitCounts, suggestSplitCounts } from "./group-ui-data-utils.js";
+import { applyOptionalActorNumericOverride, distributeHPAcrossSplits, getActorFolderOptions, getCreateDialogStatConfig, getFolderIdFromInput, getSelectionHealth, parseOptionalNumericInput, parseSplitCounts, suggestSplitCounts } from "./group-ui-data-utils.js";
 import { getDialogContentRoot, getNamedInput, isCheckboxChecked, openDialogCompat, renderRallyTemplate } from "./group-ui-dialog-utils.js";
 import { t, tf } from "../core/text.js";
 
@@ -171,8 +171,8 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
     }
 
     const defaultCreatureCount = Math.max(Number(initialCreatureCount) || tokenCount, 1);
-    // Round up so the pool can hold everything the tokens have now.
-    const defaultHP = Math.ceil(getSelectedTokensHP(selectedTokens, "max") / defaultCreatureCount)
+    // Average the living creatures' maximum HP, rounding up.
+    const defaultHP = Math.ceil(getSelectionHealth(selectedTokens).max / defaultCreatureCount)
         || getDefaultHPPerCreature(sourceActor);
     const defaultName = formatGroupName(sourceActor.name, defaultCreatureCount);
     const defaultFolderId = sourceActor.folder?.id ?? "";
@@ -252,8 +252,9 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
                         requestedCounts = parsedCounts;
                     }
 
-                    const pooledCurrentHP = getSelectedTokensHP(selectedTokens, "current");
-                    const allocatedCurrentHP = distributeHPAcrossSplits(pooledCurrentHP, requestedCounts, hpPerCreature);
+                    // Everyone starts at full HP, less any damage the selected creatures already have.
+                    const startingHP = creatureCount * hpPerCreature - getSelectionHealth(selectedTokens).damage;
+                    const allocatedCurrentHP = distributeHPAcrossSplits(startingHP, requestedCounts, hpPerCreature);
 
                     const createdActors = [];
                     for (let index = 0; index < requestedCounts.length; index++)
@@ -458,21 +459,6 @@ function getSelectedPartyTokenGroupingData(token)
     return {
         tokens
     };
-}
-
-function getSelectedTokensHP(selectedTokens, key)
-{
-    return selectedTokens.reduce((sum, token) =>
-    {
-        const actor = token?.actor;
-        if (!(actor instanceof Actor)) return sum;
-
-        const hpPaths = getHitPointPaths(actor.system ?? {});
-        if (!hpPaths) return sum;
-
-        const hp = Number(foundry.utils.getProperty(actor, hpPaths[key])) || 0;
-        return sum + Math.max(hp, 0);
-    }, 0);
 }
 
 async function replaceSelectedTokensWithGroups(selectedTokens, groupActors, referenceToken)

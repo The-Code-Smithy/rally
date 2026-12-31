@@ -1,6 +1,6 @@
 import { clampNumber } from "../core/helpers.js";
 import { getSystemAdapter } from "../systems/system-adapter.js";
-import { getMoraleCheck } from "../actors/group-model.js";
+import { getGroupFlags, getHitPointPaths, getMoraleCheck, isGroupActor } from "../actors/group-model.js";
 import { t } from "../core/text.js";
 
 export function getCreateDialogStatConfig(actor)
@@ -133,6 +133,30 @@ export function suggestSplitCounts(total, groups)
     }
 
     return values.join(", ");
+}
+
+/** Total maximum HP of the selected creatures and the damage they have taken. A mob's dead are left out of both. */
+export function getSelectionHealth(selectedTokens)
+{
+    const health = { max: 0, damage: 0 };
+    for (const token of selectedTokens)
+    {
+        const actor = token?.actor;
+        const hpPaths = getHitPointPaths(actor?.system ?? {});
+        if (!hpPaths) continue;
+
+        const current = Math.max(Number(foundry.utils.getProperty(actor, hpPaths.current)) || 0, 0);
+        let max = Math.max(Number(foundry.utils.getProperty(actor, hpPaths.max)) || 0, 0);
+        if (isGroupActor(actor))
+        {
+            const flags = getGroupFlags(actor);
+            const creatureCount = Number(flags.creatureCount) || 0;
+            max = creatureCount > 0 ? max * (Number(flags.remainingCount) || 0) / creatureCount : 0;
+        }
+        health.max += max;
+        health.damage += Math.max(max - current, 0);
+    }
+    return health;
 }
 
 export function distributeHPAcrossSplits(totalCurrentHP, splitCounts, hpPerCreature)
