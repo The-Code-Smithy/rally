@@ -10,6 +10,7 @@
 - Party groups show each member's own HP, and the same monster can be added more than once.
 - Tokens placed by grouping or splitting share the group token's elevation and scene level.
 - New mobs default to the selected tokens' average HP, or to the average of the actor's HP formula, instead of 1 HP each.
+- Fixed mob morale being rolled once per connected user. Only the active GM's client now updates mobs.
 - A creature split off on its own goes back to its normal sheet, with no group panel, count badge or mob morale. It is named like "Ogre #1" and can be grouped again.
 - Reorganized the mob create and split dialogs. The example counts now match the number of creatures.
 - Mobs keep the name you give them, both when creating them and when renaming them later.

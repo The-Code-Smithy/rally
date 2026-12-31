@@ -1,9 +1,22 @@
 import { FLAG_SCOPE, UPDATE_GUARD } from "../core/constants.js";
 import { calculateRemainingCount, clampHP, getActorHPState, getGroupFlags, getMobDisplayName, parseCustomName } from "./group-model.js";
 import { maybeRunMoraleCheck } from "./morale.js";
-import { renderTokenCountBadge } from "./actor-badge.js";
 
-export async function syncGroupActor(actor, changed = {})
+const pendingSyncs = new Map();
+
+/** Run a mob's updates one at a time, so quick hits can't both trigger its morale check. */
+export function syncGroupActor(actor, changed = {})
+{
+    const previous = pendingSyncs.get(actor.id) ?? Promise.resolve();
+    const current = previous.catch(() => undefined).then(() => applyGroupSync(actor, changed));
+    pendingSyncs.set(actor.id, current);
+    return current.finally(() =>
+    {
+        if (pendingSyncs.get(actor.id) === current) pendingSyncs.delete(actor.id);
+    });
+}
+
+async function applyGroupSync(actor, changed)
 {
     const flags = getGroupFlags(actor);
     const hpPerCreature = Number(flags.hpPerCreature) || 0;
@@ -66,14 +79,13 @@ export async function syncGroupActor(actor, changed = {})
     await syncActiveTokens(actor, displayName, currentGroupHP <= 0);
 }
 
-/** Give a creature's tokens its own name and drop the count badge once it is no longer a mob. */
+/** Give a creature's tokens its own name once it is no longer a mob. */
 export async function syncSingleCreature(actor)
 {
     for (const token of actor.getActiveTokens?.() ?? [])
     {
         const tokenDocument = token.document ?? token;
         if (tokenDocument.name !== actor.name) await tokenDocument.update({ name: actor.name }, { [UPDATE_GUARD]: true });
-        renderTokenCountBadge(tokenDocument.object ?? token);
     }
 }
 
@@ -127,8 +139,6 @@ async function syncActiveTokens(actor, displayName, isDefeated)
         {
             await tokenDocument.update(tokenUpdates, { [UPDATE_GUARD]: true });
         }
-
-        renderTokenCountBadge(tokenDocument.object ?? token);
 
         const combatant = token.combatant ?? tokenDocument.combatant;
         if (combatant && combatant.defeated !== isDefeated)

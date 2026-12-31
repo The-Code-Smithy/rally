@@ -1,4 +1,5 @@
 import { FLAG_SCOPE, MODULE_ID, UPDATE_GUARD } from "./core/constants.js";
+import { isActiveGM } from "./core/helpers.js";
 import { getActorFolderFromDirectoryLi, getActorFromDirectoryLi, isGroupActor, isMobGroupActor, isSingleCreature } from "./actors/group-model.js";
 import
 {
@@ -13,7 +14,7 @@ import
     wireGroupPanelActions
 } from "./ui/group-ui.js";
 import { syncGroupActor, syncSingleCreature } from "./actors/group-sync.js";
-import { removeTokenCountBadge, renderTokenCountBadge } from "./actors/actor-badge.js";
+import { refreshTokenCountBadges, removeTokenCountBadge, renderTokenCountBadge } from "./actors/actor-badge.js";
 import { ensureUniqueGroupActorToken } from "./actors/group-token-isolation.js";
 import { getSystemAdapter } from "./systems/system-adapter.js";
 import { migrateFromMobTokens } from "./core/migration.js";
@@ -73,7 +74,7 @@ Hooks.once("init", () =>
 Hooks.once("ready", async () =>
 {
     // One GM client handles world setup, so two GMs can't run the migration at once.
-    if (!game.user?.isGM || game.users?.activeGM?.id !== game.user.id) return;
+    if (!isActiveGM()) return;
 
     await migrateFromMobTokens();
     await ensureMoraleSettingInitialized();
@@ -118,19 +119,21 @@ Hooks.on("getFolderContextOptions", (app, entryOptions) =>
 
 Hooks.on("updateActor", async (actor, changed, options) =>
 {
-    if (options?.[UPDATE_GUARD]) return;
-    if (isSingleCreature(actor))
+    const isSingle = isSingleCreature(actor);
+    if (!isSingle && !isGroupActor(actor)) return;
+
+    // Every client redraws. Only the active GM's client changes data, so morale is rolled once.
+    refreshTokenCountBadges(actor);
+    if (!isSingle) refreshOpenGroupPanels(actor);
+    if (options?.[UPDATE_GUARD] || !isActiveGM()) return;
+
+    if (isSingle)
     {
         const justBecameSingle = changed.flags?.[FLAG_SCOPE]?.creatureCount !== undefined;
-        if (justBecameSingle && game.users?.activeGM?.id === game.user?.id) await syncSingleCreature(actor);
+        if (justBecameSingle) await syncSingleCreature(actor);
         return;
     }
-    if (!isGroupActor(actor)) return;
-    if (isMobGroupActor(actor))
-    {
-        await syncGroupActor(actor, changed);
-    }
-    refreshOpenGroupPanels(actor);
+    if (isMobGroupActor(actor)) await syncGroupActor(actor, changed);
 });
 
 Hooks.on("renderActorSheetV2", async (app, element) =>

@@ -56,6 +56,11 @@ export function renderTokenCountBadge(token)
     badge.visible = true;
 }
 
+export function refreshTokenCountBadges(actor)
+{
+    for (const token of actor.getActiveTokens?.() ?? []) renderTokenCountBadge(token);
+}
+
 export function removeTokenCountBadge(token)
 {
     const badge = token?.[BADGE_KEY];

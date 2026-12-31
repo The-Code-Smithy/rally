@@ -3,6 +3,12 @@ export function clampNumber(value, min, max)
     return Math.min(Math.max(value, min), max);
 }
 
+/** True on one client only, even when several GMs are connected. */
+export function isActiveGM()
+{
+    return Boolean(game.user?.isGM) && game.users?.activeGM?.id === game.user.id;
+}
+
 export function escapeHtml(value)
 {
     return String(value ?? "")
