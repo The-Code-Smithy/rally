@@ -10,7 +10,7 @@
 - Party groups show each member's own HP, and the same monster can be added more than once.
 - Tokens placed by grouping or splitting share the group token's elevation and scene level.
 - New mobs default to the selected tokens' average HP, or to the average of the actor's HP formula, instead of 1 HP each.
-- Renamed the token buttons to make mobs and parties easier to tell apart.
+- Token buttons are now labelled and coloured: red for mobs, blue for parties.
 
 ## 0.7.4
 

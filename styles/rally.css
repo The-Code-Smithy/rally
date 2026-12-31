@@ -334,12 +334,40 @@
     margin-top: 0.5rem;
 }
 
-#token-hud .control-icon.rally-create-group,
-#token-hud .control-icon.rally-split-group {
-    color: var(--color-text-light-highlight);
+#token-hud .control-icon.rally-hud-button {
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    width: max-content;
+    height: var(--control-size);
+    padding: 0 10px;
+    border: 1px solid var(--rally-hud-border);
+    background: var(--rally-hud-background);
+    color: #fff;
+    font-size: 1rem;
+    line-height: 1;
+    white-space: nowrap;
 }
 
-#token-hud .control-icon.rally-create-group i,
-#token-hud .control-icon.rally-split-group i {
-    font-size: 1rem;
+#token-hud .control-icon.rally-hud-button:hover,
+#token-hud .control-icon.rally-hud-button:focus-visible {
+    background: var(--rally-hud-border);
+    color: #fff;
+}
+
+#token-hud .rally-hud-button--mob {
+    --rally-hud-background: #7f1d1d;
+    --rally-hud-border: #b91c1c;
+}
+
+#token-hud .rally-hud-button--party {
+    --rally-hud-background: #1e3a8a;
+    --rally-hud-border: #2563eb;
+}
+
+#token-hud .rally-hud-label {
+    font-size: 0.875rem;
+    font-weight: 700;
 }

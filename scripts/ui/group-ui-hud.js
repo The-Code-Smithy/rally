@@ -32,7 +32,9 @@ export function injectTokenHudGroupAction(token, html)
             cssClass: "rally-create-group",
             action: "rally-create-group",
             title: t("RALLY.HudCreateGroupFromSelection"),
-            iconClass: "fa-people-group",
+            iconClass: "fa-skull",
+            label: t("RALLY.HudLabelMob"),
+            kind: "mob",
             onClick: async (event) =>
             {
                 event.preventDefault();
@@ -52,6 +54,8 @@ export function injectTokenHudGroupAction(token, html)
             action: "rally-create-party-group",
             title: t("RALLY.HudCreatePartyGroupFromSelection"),
             iconClass: "fa-users",
+            label: t("RALLY.HudLabelParty"),
+            kind: "party",
             onClick: async (event) =>
             {
                 event.preventDefault();
@@ -71,6 +75,8 @@ export function injectTokenHudGroupAction(token, html)
             action: "rally-split-group",
             title: t("RALLY.HudSplitGroupFromToken"),
             iconClass: "fa-code-branch",
+            label: t("RALLY.HudLabelSplitMob"),
+            kind: "mob",
             onClick: async (event) =>
             {
                 event.preventDefault();
@@ -92,7 +98,9 @@ export function injectTokenHudGroupAction(token, html)
             cssClass: "rally-split-party-group",
             action: "rally-split-party-group",
             title: t("RALLY.HudSplitPartyGroupFromToken"),
-            iconClass: "fa-user-group",
+            iconClass: "fa-code-branch",
+            label: t("RALLY.HudLabelSplitParty"),
+            kind: "party",
             onClick: async (event) =>
             {
                 event.preventDefault();
@@ -105,13 +113,15 @@ export function injectTokenHudGroupAction(token, html)
     }
 }
 
-function createTokenHudControlButton({ cssClass, action, title, iconClass, onClick })
+function createTokenHudControlButton({ cssClass, action, title, iconClass, label, kind, onClick })
 {
-    const button = document.createElement("div");
-    button.classList.add("control-icon", cssClass);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.classList.add("control-icon", "rally-hud-button", `rally-hud-button--${kind}`, cssClass);
     button.dataset.action = action;
-    button.title = title;
-    button.innerHTML = `<i class="fas ${iconClass}"></i>`;
+    button.dataset.tooltip = "";
+    button.ariaLabel = title;
+    button.innerHTML = `<i class="fa-solid ${iconClass}" inert></i><span class="rally-hud-label">${label}</span>`;
 
     button.addEventListener("click", async (event) =>
     {
