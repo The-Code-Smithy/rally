@@ -1,6 +1,6 @@
 import { FLAG_SCOPE } from "../core/constants.js";
 import { clampNumber, getInputValue, getRootElement } from "../core/helpers.js";
-import { getGroupFlags, getHitPointPaths, isGroupActor, isPartyProxyGroupActor } from "../actors/group-model.js";
+import { getGroupFlags, getHitPointPaths, getMobDisplayName, isGroupActor, isPartyProxyGroupActor } from "../actors/group-model.js";
 import { formatMoraleStatus, resetMoraleFlags } from "../actors/morale.js";
 import { canJoinParty, createPartyMember, getPartyMemberActor, getPartyMemberEffects, getPartyMembers, getPartyMemberValue } from "../actors/party-members.js";
 import { setPartyMembers } from "../actors/pc-group.js";
@@ -228,14 +228,18 @@ function wireMobGroupPanelActions(actor, panel)
             const nextRemainingCount = currentRemainingCount + addedCreatureCount;
             const nextMaxGroupHP = currentMaxGroupHP + hpDelta;
             const nextCurrentGroupHP = currentGroupHP + hpDelta;
+            const nextName = getMobDisplayName({
+                customName: currentFlags.customName,
+                sourceActorName: currentFlags.sourceActorName ?? actor.name
+            }, nextRemainingCount);
 
             const updates = {
                 [`flags.${FLAG_SCOPE}.creatureCount`]: nextCreatureCount,
                 [`flags.${FLAG_SCOPE}.remainingCount`]: nextRemainingCount,
                 [`flags.${FLAG_SCOPE}.maxGroupHP`]: nextMaxGroupHP,
                 [`flags.${FLAG_SCOPE}.currentGroupHP`]: nextCurrentGroupHP,
-                name: `${String(currentFlags.sourceActorName ?? actor.name ?? "Group")} x${nextRemainingCount}`,
-                "prototypeToken.name": `${String(currentFlags.sourceActorName ?? actor.name ?? "Group")} x${nextRemainingCount}`
+                name: nextName,
+                "prototypeToken.name": nextName
             };
 
             const hpPaths = getHitPointPaths(actor.system ?? {});
@@ -327,14 +331,17 @@ async function removeCreaturesFromMobGroup(groupActor, removeCount)
     const nextMaxGroupHP = Math.max(currentMaxGroupHP - hpDelta, hpPerCreature);
     const nextCurrentGroupHP = clampNumber(currentGroupHP - hpDelta, 0, nextMaxGroupHP);
 
-    const sourceActorName = String(flags.sourceActorName ?? groupActor.name ?? "Group");
+    const nextName = getMobDisplayName({
+        customName: flags.customName,
+        sourceActorName: flags.sourceActorName ?? groupActor.name
+    }, nextRemainingCount);
     const updates = {
         [`flags.${FLAG_SCOPE}.creatureCount`]: nextCreatureCount,
         [`flags.${FLAG_SCOPE}.remainingCount`]: nextRemainingCount,
         [`flags.${FLAG_SCOPE}.maxGroupHP`]: nextMaxGroupHP,
         [`flags.${FLAG_SCOPE}.currentGroupHP`]: nextCurrentGroupHP,
-        name: `${sourceActorName} x${nextRemainingCount}`,
-        "prototypeToken.name": `${sourceActorName} x${nextRemainingCount}`
+        name: nextName,
+        "prototypeToken.name": nextName
     };
 
     const hpPaths = getHitPointPaths(groupActor.system ?? {});

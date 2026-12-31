@@ -1,6 +1,6 @@
 import { clampNumber, getInputValue, getRootElement } from "../core/helpers.js";
 import { createWallAwareTokenDataForActors } from "../core/token-placement.js";
-import { formatGroupName, getDefaultHPPerCreature, getGroupFlags, getHitPointPaths, isGroupActor, isPartyProxyGroupActor } from "../actors/group-model.js";
+import { formatGroupName, getDefaultHPPerCreature, getGroupFlags, getHitPointPaths, isGroupActor, isPartyProxyGroupActor, numberCustomName, parseCustomName } from "../actors/group-model.js";
 import { createPartyProxyGroupActor, splitPartyProxyGroupActor } from "../actors/pc-group.js";
 import { createGroupActor } from "./group-ui-actors.js";
 import { openSplitGroupDialog } from "./group-ui-dialogs.js";
@@ -260,7 +260,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
                     {
                         const count = requestedCounts[index];
                         const createdActor = await createGroupActor(sourceActor, {
-                            groupName: formatGroupName(sourceActor.name, count),
+                            groupName: numberCustomName(parseCustomName(groupName, sourceActor.name), index),
                             folderId,
                             creatureCount: count,
                             hpPerCreature,

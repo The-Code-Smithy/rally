@@ -115,13 +115,13 @@ Hooks.on("getFolderContextOptions", (app, entryOptions) =>
     addActorFolderContextEntries(entryOptions);
 });
 
-Hooks.on("updateActor", async (actor, _changed, options) =>
+Hooks.on("updateActor", async (actor, changed, options) =>
 {
     if (options?.[UPDATE_GUARD]) return;
     if (!isGroupActor(actor)) return;
     if (isMobGroupActor(actor))
     {
-        await syncGroupActor(actor);
+        await syncGroupActor(actor, changed);
     }
     refreshOpenGroupPanels(actor);
 });

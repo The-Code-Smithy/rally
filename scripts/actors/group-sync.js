@@ -1,9 +1,9 @@
 import { FLAG_SCOPE, UPDATE_GUARD } from "../core/constants.js";
-import { calculateRemainingCount, clampHP, formatGroupName, getActorHPState, getGroupFlags } from "./group-model.js";
+import { calculateRemainingCount, clampHP, getActorHPState, getGroupFlags, getMobDisplayName, parseCustomName } from "./group-model.js";
 import { maybeRunMoraleCheck } from "./morale.js";
 import { renderTokenCountBadge } from "./actor-badge.js";
 
-export async function syncGroupActor(actor)
+export async function syncGroupActor(actor, changed = {})
 {
     const flags = getGroupFlags(actor);
     const hpPerCreature = Number(flags.hpPerCreature) || 0;
@@ -17,9 +17,18 @@ export async function syncGroupActor(actor)
         creatureCount: Number(flags.creatureCount) || 0,
         hpPerCreature
     });
-    const displayName = formatGroupName(flags.sourceActorName || actor.name, remainingCount);
+    const sourceActorName = flags.sourceActorName || actor.name;
+    let customName = flags.customName ?? "";
+    let displayName = getMobDisplayName({ customName, sourceActorName }, remainingCount);
 
     const updates = {};
+    if (changed.name !== undefined && changed.name !== displayName)
+    {
+        // The GM renamed the mob on its sheet or in the sidebar.
+        customName = parseCustomName(changed.name, sourceActorName);
+        displayName = getMobDisplayName({ customName, sourceActorName }, remainingCount);
+        updates[`flags.${FLAG_SCOPE}.customName`] = customName;
+    }
     if (currentGroupHP !== Number(flags.currentGroupHP))
     {
         updates[`flags.${FLAG_SCOPE}.currentGroupHP`] = currentGroupHP;

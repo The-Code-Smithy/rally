@@ -2,7 +2,7 @@ import { FLAG_SCOPE, GROUP_MODE_MOB } from "../core/constants.js";
 import { clampNumber } from "../core/helpers.js";
 import { createWallAwareTokenDataForActors } from "../core/token-placement.js";
 import { t, tf } from "../core/text.js";
-import { applyHPUpdate, calculateRemainingCount, formatGroupName, getGroupFlags, getHitPointPaths } from "../actors/group-model.js";
+import { applyHPUpdate, calculateRemainingCount, getGroupFlags, getHitPointPaths, getMobDisplayName, numberCustomName, parseCustomName } from "../actors/group-model.js";
 import { applyOptionalActorNumericOverride, distributeHPAcrossSplits } from "./group-ui-data-utils.js";
 
 export async function createGroupActor(sourceActor, {
@@ -47,7 +47,8 @@ export async function createGroupActor(sourceActor, {
 
     const effectiveSourceActorId = sourceActorId ?? sourceActor.id;
     const effectiveSourceActorName = sourceActorName ?? sourceActor.name;
-    const resolvedGroupName = String(groupName ?? "").trim() || formatGroupName(effectiveSourceActorName, remainingCount);
+    const customName = parseCustomName(groupName, effectiveSourceActorName);
+    const resolvedGroupName = getMobDisplayName({ customName, sourceActorName: effectiveSourceActorName }, remainingCount);
     actorData.name = resolvedGroupName;
     if (folderId !== undefined)
     {
@@ -63,6 +64,7 @@ export async function createGroupActor(sourceActor, {
         groupMode: GROUP_MODE_MOB,
         sourceActorId: effectiveSourceActorId,
         sourceActorName: effectiveSourceActorName,
+        customName,
         creatureCount,
         remainingCount,
         hpPerCreature,
@@ -110,9 +112,11 @@ export async function splitGroupActor(groupActor, splitCounts, options = {})
         hpPerCreature
     });
 
+    const customName = flags.customName ?? "";
+    const firstName = getMobDisplayName({ customName, sourceActorName }, firstRemainingCount);
     const updates = {
-        name: formatGroupName(sourceActorName, firstRemainingCount),
-        "prototypeToken.name": formatGroupName(sourceActorName, firstRemainingCount),
+        name: firstName,
+        "prototypeToken.name": firstName,
         [`flags.${FLAG_SCOPE}.sourceActorId`]: sourceActorId,
         [`flags.${FLAG_SCOPE}.sourceActorName`]: sourceActorName,
         [`flags.${FLAG_SCOPE}.creatureCount`]: firstCount,
@@ -139,6 +143,7 @@ export async function splitGroupActor(groupActor, splitCounts, options = {})
     for (let index = 1; index < splitCounts.length; index++)
     {
         const created = await createGroupActor(sourceActor, {
+            groupName: numberCustomName(customName, index),
             creatureCount: splitCounts[index],
             hpPerCreature,
             initialCurrentHP: allocatedHP[index],

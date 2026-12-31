@@ -95,6 +95,30 @@ export function formatGroupName(sourceActorName, remainingCount)
     return `${sourceActorName} x${remainingCount}`;
 }
 
+const COUNT_SUFFIX = /\s+x\d+$/i;
+
+/** The name a GM chose for a mob, or "" when it is just the creature's name with a count. */
+export function parseCustomName(name, sourceActorName)
+{
+    const trimmed = String(name ?? "").trim();
+    const baseName = trimmed.replace(COUNT_SUFFIX, "");
+    return !baseName || baseName === String(sourceActorName ?? "").trim() ? "" : trimmed;
+}
+
+/** Custom names stay as typed. If one ends in a count, such as "Raiders x5", the count is kept current. */
+export function getMobDisplayName({ customName, sourceActorName }, remainingCount)
+{
+    if (!customName) return formatGroupName(sourceActorName, remainingCount);
+    return customName.replace(COUNT_SUFFIX, ` x${remainingCount}`);
+}
+
+/** Tell apart several mobs made with one custom name. Names that carry a count are left alone. */
+export function numberCustomName(customName, index)
+{
+    if (!customName || index < 1 || COUNT_SUFFIX.test(customName)) return customName;
+    return `${customName} (${index + 1})`;
+}
+
 export function calculateRemainingCount({ currentHP, maxGroupHP, creatureCount, hpPerCreature })
 {
     if (currentHP <= 0) return 0;
