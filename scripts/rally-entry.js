@@ -16,6 +16,8 @@ import
 import { syncGroupActor, syncSingleCreature } from "./actors/group-sync.js";
 import { refreshTokenCountBadges, removeTokenCountBadge, renderTokenCountBadge } from "./actors/actor-badge.js";
 import { ensureUniqueGroupActorToken } from "./actors/group-token-isolation.js";
+import { getGroupFolder, isRallyActor } from "./actors/group-library.js";
+import { openCleanupDialog } from "./ui/group-ui-cleanup.js";
 import { getSystemAdapter } from "./systems/system-adapter.js";
 import { migrateFromMobTokens } from "./core/migration.js";
 import { t } from "./core/text.js";
@@ -78,6 +80,7 @@ Hooks.once("ready", async () =>
 
     await migrateFromMobTokens();
     await ensureMoraleSettingInitialized();
+    await labelExistingMobs();
 
     const welcomePromptSeen = game.settings.get(MODULE_ID, "welcomePromptSeen");
     if (welcomePromptSeen) return;
@@ -85,6 +88,15 @@ Hooks.once("ready", async () =>
     await game.settings.set(MODULE_ID, "welcomePromptSeen", true);
     await showQuickStartPrompt();
 });
+
+/** Give mobs made before letters existed one, keeping any name the GM chose. */
+async function labelExistingMobs()
+{
+    for (const actor of Array.from(game.actors.values()))
+    {
+        if (isMobGroupActor(actor) && !actor.flags[FLAG_SCOPE].label) await syncGroupActor(actor, { name: actor.name });
+    }
+}
 
 async function ensureMoraleSettingInitialized()
 {
@@ -185,6 +197,7 @@ Hooks.on("createToken", async (tokenDocument, options, userId) =>
 function addActorContextEntries(entryOptions)
 {
     if (!Array.isArray(entryOptions)) return;
+    addCleanupEntry(entryOptions, (li) => isRallyActor(getActorFromDirectoryLi(li)));
 
     const createLabel = t("RALLY.ContextCreateGroup");
     if (!entryOptions.some((entry) => entry.label === createLabel || entry.name === createLabel))
@@ -263,9 +276,26 @@ function addActorContextEntries(entryOptions)
     }
 }
 
+function addCleanupEntry(entryOptions, isVisible)
+{
+    const label = t("RALLY.ContextCleanUp");
+    if (entryOptions.some((entry) => entry.label === label || entry.name === label)) return;
+    entryOptions.push({
+        label,
+        icon: "<i class=\"fas fa-broom\"></i>",
+        visible: (li) => Boolean(game.user?.isGM) && isVisible(li),
+        onClick: () => openCleanupDialog()
+    });
+}
+
 function addActorFolderContextEntries(entryOptions)
 {
     if (!Array.isArray(entryOptions)) return;
+    addCleanupEntry(entryOptions, (li) =>
+    {
+        const folder = getActorFolderFromDirectoryLi(li);
+        return Boolean(folder) && folder.id === getGroupFolder()?.id;
+    });
 
     const createPartyFromFolderLabel = t("RALLY.ContextCreatePartyGroupFromFolder");
     if (entryOptions.some((entry) => entry.label === createPartyFromFolderLabel || entry.name === createPartyFromFolderLabel)) return;

@@ -82,6 +82,24 @@ function getPointKey(point)
     return `${point.x}:${point.y}`;
 }
 
+/** Squares covered by tokens already on the anchor's scene. The anchor's own square stays available. */
+function getOccupiedPositions(anchorDocument, gridSize)
+{
+    const occupied = new Set();
+    for (const token of anchorDocument.parent?.tokens ?? [])
+    {
+        if (token.id === anchorDocument.id) continue;
+        for (let column = 0; column < Math.ceil(Number(token.width) || 1); column++)
+        {
+            for (let row = 0; row < Math.ceil(Number(token.height) || 1); row++)
+            {
+                occupied.add(getPointKey({ x: token.x + column * gridSize, y: token.y + row * gridSize }));
+            }
+        }
+    }
+    return occupied;
+}
+
 function buildSpiralOffsets(maxRings)
 {
     const offsets = [];
@@ -217,7 +235,7 @@ export async function createWallAwareTokenDataForActors(actors, {
     const anchorCenter = getAnchorCenter(anchorDocument, gridSize);
     const candidateOffsets = buildSpiralOffsets(Math.max(Number(maxRings) || 1, 1));
 
-    const usedPositions = new Set();
+    const usedPositions = getOccupiedPositions(anchorDocument, gridSize);
     const tokenData = [];
 
     for (let index = 0; index < actors.length; index++)

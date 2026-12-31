@@ -1,4 +1,5 @@
 import { getSystemAdapter } from "../systems/system-adapter.js";
+import { ensureGroupFolder, getGroupFolder } from "../actors/group-library.js";
 import { getMoraleCheck } from "../actors/group-model.js";
 import { t } from "../core/text.js";
 
@@ -72,13 +73,20 @@ function parseNumericLike(value)
     return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
-export function getActorFolderOptions(defaultFolderId = "")
+const NEW_GROUP_FOLDER = "rally-new-folder";
+
+export function getActorFolderOptions()
 {
+    const defaultFolderId = getGroupFolder()?.id ?? NEW_GROUP_FOLDER;
     const options = [{
         id: "",
         label: t("RALLY.DialogFolderRoot"),
-        selected: !defaultFolderId
+        selected: false
     }];
+    if (defaultFolderId === NEW_GROUP_FOLDER)
+    {
+        options.push({ id: NEW_GROUP_FOLDER, label: t("RALLY.DialogNewGroupFolder"), selected: true });
+    }
 
     const folders = (game.folders?.filter((folder) => folder.type === "Actor") ?? [])
         .slice()
@@ -102,7 +110,13 @@ export function getActorFolderOptions(defaultFolderId = "")
     return options;
 }
 
-export function getFolderIdFromInput(value)
+/** The chosen folder's ID, making the group folder first if that was the choice. */
+export async function resolveFolderChoice(value)
+{
+    return value === NEW_GROUP_FOLDER ? (await ensureGroupFolder()).id : getFolderIdFromInput(value);
+}
+
+function getFolderIdFromInput(value)
 {
     const folderId = String(value ?? "").trim();
     return folderId.length > 0 ? folderId : null;

@@ -1,12 +1,13 @@
 import { clampNumber, getInputValue, getRootElement } from "../core/helpers.js";
-import { createWallAwareTokenDataForActors } from "../core/token-placement.js";
+import { canPlaceAsCreatures, placeMobsAndCreatures } from "../actors/creature-tokens.js";
+import { deleteReplacedMobs, getNextMobLabel } from "../actors/group-library.js";
 import { formatGroupName, getDefaultHPPerCreature, getGroupFlags, getSourceActorId, isGroupActor, isPartyProxyGroupActor, numberCustomName, parseCustomName } from "../actors/group-model.js";
 import { buildCreatures, getActorCreatures, systemRollsHP } from "../actors/mob-hp.js";
 import { getSystemAdapter } from "../systems/system-adapter.js";
 import { createPartyProxyGroupActor, splitPartyProxyGroupActor } from "../actors/pc-group.js";
 import { createGroupActor } from "./group-ui-actors.js";
 import { openSplitGroupDialog } from "./group-ui-dialogs.js";
-import { getActorFolderOptions, getCreateDialogStatConfig, getFolderIdFromInput, parseOptionalNumericInput, parseSplitCounts, suggestSplitCounts, validateCreatureInputs } from "./group-ui-data-utils.js";
+import { getActorFolderOptions, getCreateDialogStatConfig, parseOptionalNumericInput, parseSplitCounts, resolveFolderChoice, suggestSplitCounts, validateCreatureInputs } from "./group-ui-data-utils.js";
 import { getDialogContentRoot, getNamedInput, isCheckboxChecked, openDialogCompat, renderRallyTemplate } from "./group-ui-dialog-utils.js";
 import { t, tf } from "../core/text.js";
 
@@ -84,7 +85,6 @@ export function injectTokenHudGroupAction(token, html)
                 event.preventDefault();
                 event.stopPropagation();
                 await openSplitGroupDialog(splitData.groupActor, {
-                    placeCreatedTokens: true,
                     referenceToken: token
                 });
             }
@@ -184,10 +184,11 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
     const startRolled = systemRollsHP(sourceActor)
         || selectedActors.some((actor) => getGroupFlags(actor).hpRolled)
         || new Set(knownHP).size > 1;
-    const defaultName = formatGroupName(sourceActor.name, defaultCreatureCount);
-    const defaultFolderId = sourceActor.folder?.id ?? "";
+    const label = getNextMobLabel(sourceActor.name);
+    const labelledName = `${sourceActor.name} ${label}`;
+    const defaultName = formatGroupName(labelledName, defaultCreatureCount);
     const defaultGroupCount = 1;
-    const folderOptions = getActorFolderOptions(defaultFolderId);
+    const folderOptions = getActorFolderOptions();
     const createStats = getCreateDialogStatConfig(sourceActor);
     const getCountsHint = (total) => tf("RALLY.DialogCreateCountsHint", { total, example: suggestSplitCounts(total, 2) });
     const content = await renderRallyTemplate("dialog-create-group-from-tokens", {
@@ -220,7 +221,6 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
                 callback: async (html) =>
                 {
                     const groupName = String(getInputValue(html, "groupName") ?? "").trim();
-                    const folderId = getFolderIdFromInput(getInputValue(html, "targetFolder"));
                     const creatureCount = Number(getInputValue(html, "creatureCount"));
                     const resultGroupCount = Number(getInputValue(html, "resultGroupCount"));
                     const groupCountsRaw = String(getInputValue(html, "groupCounts") ?? "");
@@ -273,12 +273,22 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
                         sourceActor
                     });
 
+                    const customName = parseCustomName(groupName, sourceActor.name, label);
+                    const folderId = await resolveFolderChoice(getInputValue(html, "targetFolder"));
+                    // A group of one goes on the map as an ordinary creature, without an actor of its own.
+                    const singlesAsTokens = replaceSelectedTokens && Boolean(canvas?.scene) && canPlaceAsCreatures(sourceActor);
+                    const singles = [];
                     const createdActors = [];
                     for (let index = 0; index < requestedCounts.length; index++)
                     {
                         const count = requestedCounts[index];
+                        if (count === 1 && singlesAsTokens)
+                        {
+                            singles.push(...creatures.splice(0, 1));
+                            continue;
+                        }
                         const createdActor = await createGroupActor(sourceActor, {
-                            groupName: numberCustomName(parseCustomName(groupName, sourceActor.name), index),
+                            groupName: numberCustomName(customName, index),
                             folderId,
                             creatures: creatures.splice(0, count),
                             hpRolled: hpPerCreature === null,
@@ -292,15 +302,24 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
                         if (createdActor) createdActors.push(createdActor);
                     }
 
-                    if (createdActors.length === 0) return;
+                    if (createdActors.length + singles.length === 0) return;
 
                     ui.notifications?.info(tf("RALLY.Notifications.GroupsCreatedFromTokens", {
-                        groups: createdActors.length,
+                        groups: requestedCounts.length,
                         count: selectedTokens.length
                     }));
 
                     if (!replaceSelectedTokens) return;
-                    await replaceSelectedTokensWithGroups(selectedTokens, createdActors, referenceToken);
+                    const changes = {};
+                    if (moraleValue !== null) changes[createStats.moralePath] = moraleValue;
+                    if (armorClassValue !== null) changes[createStats.armorClassPath] = armorClassValue;
+                    await replaceSelectedTokensWithGroups(selectedTokens, referenceToken, {
+                        mobActors: createdActors,
+                        creatures: singles,
+                        sourceActor,
+                        baseName: customName || sourceActor.name,
+                        changes
+                    });
                 }
             },
             cancel: {
@@ -349,7 +368,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
                 const count = Math.max(Number(countInput.value) || 1, 1);
                 if (!nameDirty)
                 {
-                    nameInput.value = formatGroupName(sourceActor.name, count);
+                    nameInput.value = formatGroupName(labelledName, count);
                 }
                 refreshGroupCounts();
             });
@@ -477,7 +496,7 @@ function getSelectedPartyTokenGroupingData(token)
     };
 }
 
-async function replaceSelectedTokensWithGroups(selectedTokens, groupActors, referenceToken)
+async function replaceSelectedTokensWithGroups(selectedTokens, referenceToken, placement)
 {
     const scene = canvas?.scene;
     if (!scene)
@@ -494,16 +513,15 @@ async function replaceSelectedTokensWithGroups(selectedTokens, groupActors, refe
         return;
     }
 
-    const createdTokenData = await createWallAwareTokenDataForActors(groupActors, {
-        anchorDocument,
-        includeAnchorSlot: true
-    });
-
-    if (createdTokenData.length > 0)
+    const placed = await placeMobsAndCreatures(scene, { ...placement, anchorDocument, includeAnchorSlot: true });
+    if (!placed)
     {
-        await scene.createEmbeddedDocuments("Token", createdTokenData);
+        await deleteReplacedMobs(placement.mobActors);
+        ui.notifications?.error(t("RALLY.Errors.MobSplitIncomplete"));
+        return;
     }
 
+    const replacedActors = selectedTokens.map((entry) => entry.actor).filter(Boolean);
     const deleteIds = Array.from(new Set(
         selectedTokens
             .map((entry) => entry?.document?.id)
@@ -513,6 +531,7 @@ async function replaceSelectedTokensWithGroups(selectedTokens, groupActors, refe
     if (deleteIds.length > 0)
     {
         await scene.deleteEmbeddedDocuments("Token", deleteIds);
+        await deleteReplacedMobs(replacedActors);
     }
 }
 

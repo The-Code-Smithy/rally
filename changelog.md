@@ -10,6 +10,12 @@
 - Party groups show each member's own HP, and the same monster can be added more than once.
 - Tokens placed by grouping or splitting share the group token's elevation and scene level.
 - New mobs default to the selected tokens' average HP, or to the average of the actor's HP formula, instead of 1 HP each.
+- Unnamed mobs get a letter, such as "Ogre A x5", in the sidebar and on the count badge.
+- Creatures split off on their own become ordinary tokens of their monster instead of new actors, on the mob's initiative if there is a fight.
+- New groups go in a "Rally Groups" folder by default. Mobs that are fully split or regrouped are removed from the sidebar.
+- Added **Clean Up Unused Groups** to the right-click menu of group actors and the group folder.
+- Morale and Armor Class set on a mob carry over when it splits.
+- Tokens placed by grouping or splitting avoid squares that already hold a token.
 - Mobs remember each creature's HP. Selected tokens keep their own HP, extra creatures are rolled in systems that roll monster HP (ARS, and D&D 5e when that setting is on), casualties follow the real values, and splitting gives each creature back its own HP. Enter a number to give every creature the same HP.
 - Fixed new mobs starting with too little HP, or none, when the creature count was higher than the number of selected tokens. Mobs now start at full HP, less any damage the selected tokens had.
 - Fixed regrouping a mob with casualties suggesting too much HP per creature.

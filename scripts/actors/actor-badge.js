@@ -41,7 +41,9 @@ export function renderTokenCountBadge(token)
         text.style.strokeThickness = metrics.strokeThickness;
     }
 
-    text.text = String(remainingCount);
+    // Mobs without a name of their own show their letter, matching the sidebar.
+    const showsLabel = isMobGroupActor(actor) && flags.label && !flags.customName;
+    text.text = showsLabel ? `${flags.label} x${remainingCount}` : String(remainingCount);
     const boxWidth = Math.max(metrics.minWidth, text.width + metrics.padX * 2);
     const boxHeight = Math.max(metrics.minHeight, text.height + metrics.padY * 2);
 

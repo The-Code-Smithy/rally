@@ -1,5 +1,6 @@
 import { FLAG_SCOPE, UPDATE_GUARD } from "../core/constants.js";
 import { getGroupFlags, getMobDisplayName, parseCustomName } from "./group-model.js";
+import { getNextMobLabel } from "./group-library.js";
 import { getCreatureFlags, getMobCreatures } from "./mob-hp.js";
 import { maybeRunMoraleCheck } from "./morale.js";
 
@@ -25,14 +26,16 @@ async function applyGroupSync(actor, changed)
     const { currentGroupHP, maxGroupHP, remainingCount } = creatureFlags;
     const sourceActorName = flags.sourceActorName || actor.name;
     let customName = flags.customName ?? "";
-    let displayName = getMobDisplayName({ customName, sourceActorName }, remainingCount);
+    const label = flags.label || getNextMobLabel(sourceActorName);
+    let displayName = getMobDisplayName({ customName, sourceActorName, label }, remainingCount);
 
     const updates = {};
+    if (label !== flags.label) updates[`flags.${FLAG_SCOPE}.label`] = label;
     if (changed.name !== undefined && changed.name !== displayName)
     {
         // The GM renamed the mob on its sheet or in the sidebar.
-        customName = parseCustomName(changed.name, sourceActorName);
-        displayName = getMobDisplayName({ customName, sourceActorName }, remainingCount);
+        customName = parseCustomName(changed.name, sourceActorName, label);
+        displayName = getMobDisplayName({ customName, sourceActorName, label }, remainingCount);
         updates[`flags.${FLAG_SCOPE}.customName`] = customName;
     }
     for (const [key, value] of Object.entries(creatureFlags))

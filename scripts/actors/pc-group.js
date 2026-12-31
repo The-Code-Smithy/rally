@@ -1,6 +1,7 @@
 import { FLAG_SCOPE, GROUP_MODE_PARTY_PROXY } from "../core/constants.js";
 import { getAnchorHeight } from "../core/token-placement.js";
 import { t, tf } from "../core/text.js";
+import { ensureGroupFolder } from "./group-library.js";
 import { isGroupActor } from "./group-model.js";
 import { createPartyMember, getPartyMemberActor, getPartyMembers, placePartyMembers } from "./party-members.js";
 
@@ -106,6 +107,7 @@ export async function createPartyProxyGroupFromActors(memberActors, {
     const actorData = sourceActor.toObject();
     delete actorData._id;
     actorData.name = resolvedGroupName;
+    actorData.folder = (await ensureGroupFolder()).id;
     actorData.prototypeToken ??= {};
     actorData.prototypeToken.name = resolvedGroupName;
     actorData.prototypeToken.actorLink = true;

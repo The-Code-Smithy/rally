@@ -1,4 +1,6 @@
-import { isGroupActor, isSingleCreature } from "./group-model.js";
+import { FLAG_SCOPE } from "../core/constants.js";
+import { getNextMobLabel } from "./group-library.js";
+import { getMobDisplayName, isGroupActor, isMobGroupActor, isSingleCreature } from "./group-model.js";
 
 export async function ensureUniqueGroupActorToken(tokenDocument, options = {})
 {
@@ -21,6 +23,13 @@ export async function ensureUniqueGroupActorToken(tokenDocument, options = {})
 
     const actorData = actor.toObject();
     delete actorData._id;
+    if (isMobGroupActor(actor))
+    {
+        // The copy is a separate mob, so it gets its own letter.
+        const flags = actorData.flags[FLAG_SCOPE];
+        flags.label = getNextMobLabel(flags.sourceActorName);
+        actorData.name = getMobDisplayName(flags, flags.remainingCount);
+    }
 
     actorData.prototypeToken ??= {};
     actorData.prototypeToken.actorLink = true;

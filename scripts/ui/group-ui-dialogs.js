@@ -1,10 +1,11 @@
 import { clampNumber, getInputValue } from "../core/helpers.js";
-import { formatGroupName, getDefaultHPPerCreature, getGroupFlags, isGroupActor } from "../actors/group-model.js";
+import { formatGroupName, getDefaultHPPerCreature, getGroupFlags, isGroupActor, parseCustomName } from "../actors/group-model.js";
+import { getNextMobLabel } from "../actors/group-library.js";
 import { buildCreatures, systemRollsHP } from "../actors/mob-hp.js";
 import { getSystemAdapter } from "../systems/system-adapter.js";
 import { createPartyProxyGroupFromActors } from "../actors/pc-group.js";
 import { t, tf } from "../core/text.js";
-import { getActorFolderOptions, getCreateDialogStatConfig, getFolderIdFromInput, parseOptionalNumericInput, parseSplitCounts, suggestSplitCounts, validateCreatureInputs } from "./group-ui-data-utils.js";
+import { getActorFolderOptions, getCreateDialogStatConfig, parseOptionalNumericInput, parseSplitCounts, resolveFolderChoice, suggestSplitCounts, validateCreatureInputs } from "./group-ui-data-utils.js";
 import { getDialogContentRoot, getNamedInput, isCheckboxChecked, isLikelyPlayerCharacter, openDialogCompat, renderRallyTemplate } from "./group-ui-dialog-utils.js";
 import { createGroupActor, splitGroupActor } from "./group-ui-actors.js";
 
@@ -12,9 +13,10 @@ export async function openCreateGroupDialog(actor)
 {
     const defaultHP = getDefaultHPPerCreature(actor);
     const hpFormula = getSystemAdapter().getHPFormula(actor);
-    const defaultName = formatGroupName(actor.name, 2);
-    const defaultFolderId = actor.folder?.id ?? "";
-    const folderOptions = getActorFolderOptions(defaultFolderId);
+    const label = getNextMobLabel(actor.name);
+    const labelledName = `${actor.name} ${label}`;
+    const defaultName = formatGroupName(labelledName, 2);
+    const folderOptions = getActorFolderOptions();
     const createStats = getCreateDialogStatConfig(actor);
     const content = await renderRallyTemplate("dialog-create-group", {
         sourceActorName: actor.name,
@@ -39,7 +41,6 @@ export async function openCreateGroupDialog(actor)
                 callback: async (html) =>
                 {
                     const groupName = String(getInputValue(html, "groupName") ?? "").trim();
-                    const folderId = getFolderIdFromInput(getInputValue(html, "targetFolder"));
                     const creatureCount = Number(getInputValue(html, "creatureCount"));
                     const typedHP = parseOptionalNumericInput(getInputValue(html, "hpPerCreature"));
                     const hpPerCreature = typedHP ?? (hpFormula ? null : defaultHP);
@@ -53,8 +54,8 @@ export async function openCreateGroupDialog(actor)
 
                     const creatures = await buildCreatures([], { count: creatureCount, hpPerCreature, sourceActor: actor });
                     await createGroupActor(actor, {
-                        groupName,
-                        folderId,
+                        groupName: parseCustomName(groupName, actor.name, label),
+                        folderId: await resolveFolderChoice(getInputValue(html, "targetFolder")),
                         creatures,
                         hpRolled: hpPerCreature === null,
                         moralePath: createStats.moralePath,
@@ -87,7 +88,7 @@ export async function openCreateGroupDialog(actor)
             {
                 if (nameDirty) return;
                 const count = Math.max(Number(countInput.value) || 1, 1);
-                nameInput.value = formatGroupName(actor.name, count);
+                nameInput.value = formatGroupName(labelledName, count);
             });
 
             countInput.focus();

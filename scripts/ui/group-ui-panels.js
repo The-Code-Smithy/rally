@@ -317,6 +317,7 @@ async function setMobCreatures(groupActor, creatures)
     const name = getMobDisplayName({
         customName: flags.customName,
         sourceActorName: flags.sourceActorName ?? groupActor.name,
+        label: flags.label,
         creatureCount: creatureFlags.creatureCount
     }, creatureFlags.remainingCount);
 

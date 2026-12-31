@@ -1,9 +1,10 @@
 import { FLAG_SCOPE, GROUP_MODE_MOB } from "../core/constants.js";
-import { createWallAwareTokenDataForActors } from "../core/token-placement.js";
 import { t, tf } from "../core/text.js";
 import { applyHPUpdate, getGroupFlags, getHitPointPaths, getMobDisplayName, numberCustomName, parseCustomName } from "../actors/group-model.js";
 import { getCreatureFlags, getLivingCreatures, getMobCreatures } from "../actors/mob-hp.js";
-import { applyOptionalActorNumericOverride } from "./group-ui-data-utils.js";
+import { canPlaceAsCreatures, createCreatureNamer, placeMobsAndCreatures } from "../actors/creature-tokens.js";
+import { deleteReplacedMobs, getNextMobLabel } from "../actors/group-library.js";
+import { applyOptionalActorNumericOverride, getCreateDialogStatConfig } from "./group-ui-data-utils.js";
 
 export async function createGroupActor(sourceActor, {
     groupName,
@@ -14,6 +15,7 @@ export async function createGroupActor(sourceActor, {
     moraleValue,
     armorClassPath,
     armorClassValue,
+    statChanges = {},
     sourceActorId,
     sourceActorName,
     renderSheet = true,
@@ -29,8 +31,10 @@ export async function createGroupActor(sourceActor, {
     const effectiveSourceActorId = sourceActorId ?? sourceActor.id;
     const effectiveSourceActorName = sourceActorName ?? sourceActor.name;
     const customName = parseCustomName(groupName, effectiveSourceActorName);
+    const label = getNextMobLabel(effectiveSourceActorName);
     const resolvedGroupName = getMobDisplayName({
         customName,
+        label,
         sourceActorName: effectiveSourceActorName,
         creatureCount
     }, remainingCount);
@@ -50,6 +54,7 @@ export async function createGroupActor(sourceActor, {
         sourceActorId: effectiveSourceActorId,
         sourceActorName: effectiveSourceActorName,
         customName,
+        label,
         hpRolled,
         ...creatureFlags,
         moraleCheckedHalf: false,
@@ -59,6 +64,7 @@ export async function createGroupActor(sourceActor, {
     };
 
     applyHPUpdate(actorData, hpPaths, currentGroupHP, maxGroupHP);
+    for (const [path, value] of Object.entries(statChanges)) foundry.utils.setProperty(actorData, path, value);
     applyOptionalActorNumericOverride(actorData, moralePath, moraleValue);
     applyOptionalActorNumericOverride(actorData, armorClassPath, armorClassValue);
 
@@ -73,6 +79,10 @@ export async function createGroupActor(sourceActor, {
     return createdActor;
 }
 
+/**
+ * Split a mob. Sets of two or more stay mobs, the first of them keeping this actor. Single creatures become ordinary
+ * tokens of their monster. If the mob has no token here, or its monster is gone, they become actors instead.
+ */
 export async function splitGroupActor(groupActor, splitCounts, options = {})
 {
     const flags = getGroupFlags(groupActor);
@@ -84,102 +94,120 @@ export async function splitGroupActor(groupActor, splitCounts, options = {})
         return;
     }
     const creatureSets = splitCounts.map((count) => living.splice(0, count));
-    const hpRolled = Boolean(flags.hpRolled);
+
+    const scene = canvas?.scene;
+    const anchorDocument = options.referenceToken?.document
+        ?? Array.from(scene?.tokens ?? []).find((token) => token.actorId === groupActor.id);
     const sourceActor = game.actors?.get(flags.sourceActorId) ?? groupActor;
-    const sourceActorId = flags.sourceActorId ?? sourceActor.id;
     const sourceActorName = flags.sourceActorName ?? sourceActor.name;
-
-    const firstCount = splitCounts[0];
-    const firstCreatureFlags = getCreatureFlags(creatureSets[0]);
-
     const customName = flags.customName ?? "";
-    const nextSingleName = createSingleNamer(getMobDisplayName({ customName, sourceActorName, creatureCount: 1 }, 1));
-    const firstCustomName = firstCount === 1 ? nextSingleName() : customName;
-    const firstName = getMobDisplayName({
-        customName: firstCustomName,
-        sourceActorName,
-        creatureCount: firstCount
-    }, firstCount);
-    const updates = {
-        name: firstName,
-        "prototypeToken.name": firstName,
-        [`flags.${FLAG_SCOPE}.sourceActorId`]: sourceActorId,
-        [`flags.${FLAG_SCOPE}.sourceActorName`]: sourceActorName,
-        [`flags.${FLAG_SCOPE}.customName`]: firstCustomName,
-        [`flags.${FLAG_SCOPE}.moraleCheckedHalf`]: false,
-        [`flags.${FLAG_SCOPE}.moraleRollTotal`]: null,
-        [`flags.${FLAG_SCOPE}.moralePassed`]: null,
-        [`flags.${FLAG_SCOPE}.isRouting`]: false
-    };
+    const baseName = getMobDisplayName({ customName, sourceActorName, creatureCount: 1 }, 1);
+    const nextCreatureName = createCreatureNamer(baseName);
 
-    for (const [key, value] of Object.entries(firstCreatureFlags))
-    {
-        updates[`flags.${FLAG_SCOPE}.${key}`] = value;
-    }
-
-    const hpPaths = getHitPointPaths(groupActor.system ?? {});
-    if (hpPaths)
-    {
-        updates[hpPaths.current] = firstCreatureFlags.currentGroupHP;
-        updates[hpPaths.max] = firstCreatureFlags.maxGroupHP;
-    }
-
-    await groupActor.update(updates);
+    const singlesAsTokens = Boolean(anchorDocument) && canPlaceAsCreatures(sourceActor);
+    const creatures = singlesAsTokens ? creatureSets.filter((set) => set.length === 1).flat() : [];
+    const [firstSet, ...otherSets] = singlesAsTokens ? creatureSets.filter((set) => set.length > 1) : creatureSets;
+    const firstName = firstSet?.length === 1 ? nextCreatureName() : customName;
+    const statChanges = getStatChanges(groupActor, sourceActor);
 
     const createdActors = [];
-    for (let index = 1; index < splitCounts.length; index++)
+    for (const [index, set] of otherSets.entries())
     {
-        const created = await createGroupActor(sourceActor, {
-            groupName: splitCounts[index] === 1 ? nextSingleName() : numberCustomName(customName, index),
-            creatures: creatureSets[index],
-            hpRolled,
-            sourceActorId,
+        createdActors.push(await createGroupActor(sourceActor, {
+            groupName: set.length === 1 ? nextCreatureName() : numberCustomName(customName, index + 1),
+            folderId: groupActor.folder?.id ?? null,
+            creatures: set,
+            hpRolled: Boolean(flags.hpRolled),
+            statChanges,
+            sourceActorId: flags.sourceActorId,
             sourceActorName,
             renderSheet: false,
             notify: false
-        });
-        if (created) createdActors.push(created);
+        }));
     }
 
-    if (options?.placeCreatedTokens && createdActors.length > 0)
+    // Place everything before changing the mob, so a failure can't lose creatures.
+    if (anchorDocument && createdActors.length + creatures.length > 0)
     {
-        await placeCreatedSplitTokens(createdActors, options?.referenceToken);
+        const placed = await placeMobsAndCreatures(scene, {
+            mobActors: createdActors,
+            creatures,
+            sourceActor,
+            baseName,
+            changes: statChanges,
+            anchorDocument,
+            includeAnchorSlot: !firstSet
+        });
+        if (!placed)
+        {
+            await deleteReplacedMobs(createdActors);
+            ui.notifications?.error(t("RALLY.Errors.MobSplitIncomplete"));
+            return;
+        }
+    }
+
+    const groupName = groupActor.name;
+    if (firstSet)
+    {
+        await setMobAfterSplit(groupActor, firstSet, { customName: firstName, sourceActorName });
+    }
+    else
+    {
+        const tokenIds = Array.from(scene.tokens).filter((token) => token.actorId === groupActor.id).map((token) => token.id);
+        await scene.deleteEmbeddedDocuments("Token", tokenIds);
+        await deleteReplacedMobs([groupActor]);
     }
 
     ui.notifications?.info(tf("RALLY.Notifications.GroupSplit", {
-        name: groupActor.name,
+        name: groupName,
         count: splitCounts.length
     }));
 }
 
-/** Names split-off creatures "Ogre #1", "Ogre #2" and so on, skipping numbers already used on the scene. */
-function createSingleNamer(baseName)
+async function setMobAfterSplit(groupActor, creatures, { customName, sourceActorName })
 {
-    const used = new Set(Array.from(canvas?.scene?.tokens ?? []).map((token) => token.name));
-    let number = 0;
-    return () =>
-    {
-        do number += 1; while (used.has(`${baseName} #${number}`));
-        return `${baseName} #${number}`;
+    const creatureFlags = getCreatureFlags(creatures);
+    const label = getGroupFlags(groupActor).label || getNextMobLabel(sourceActorName);
+    const name = getMobDisplayName({
+        customName,
+        sourceActorName,
+        label,
+        creatureCount: creatures.length
+    }, creatures.length);
+    const nextFlags = {
+        ...creatureFlags,
+        sourceActorName,
+        customName,
+        label,
+        moraleCheckedHalf: false,
+        moraleRollTotal: null,
+        moralePassed: null,
+        isRouting: false
     };
-}
 
-async function placeCreatedSplitTokens(createdActors, referenceToken)
-{
-    const scene = canvas?.scene;
-    if (!scene) return;
+    const updates = { name, "prototypeToken.name": name };
+    for (const [key, value] of Object.entries(nextFlags)) updates[`flags.${FLAG_SCOPE}.${key}`] = value;
 
-    const anchor = referenceToken?.document;
-    if (!anchor) return;
-
-    const tokenData = await createWallAwareTokenDataForActors(createdActors, {
-        anchorDocument: anchor,
-        includeAnchorSlot: false
-    });
-
-    if (tokenData.length > 0)
+    const hpPaths = getHitPointPaths(groupActor.system ?? {});
+    if (hpPaths)
     {
-        await scene.createEmbeddedDocuments("Token", tokenData);
+        updates[hpPaths.current] = creatureFlags.currentGroupHP;
+        updates[hpPaths.max] = creatureFlags.maxGroupHP;
     }
+    await groupActor.update(updates);
 }
 
+/** Morale and armor class the GM set on the mob, so whatever splits off keeps them. */
+function getStatChanges(groupActor, sourceActor)
+{
+    const { moralePath, armorClassPath } = getCreateDialogStatConfig(groupActor);
+    const mobData = groupActor.toObject();
+    const sourceData = sourceActor.toObject();
+    const changes = {};
+    for (const path of [moralePath, armorClassPath].filter(Boolean))
+    {
+        const value = foundry.utils.getProperty(mobData, path);
+        if (value !== undefined && value !== foundry.utils.getProperty(sourceData, path)) changes[path] = value;
+    }
+    return changes;
+}
