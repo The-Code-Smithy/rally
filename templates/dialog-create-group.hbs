@@ -27,7 +27,7 @@
             <label class="rally-field">
                 <span>HP Per Creature</span>
                 <input data-ag="create-hp-per-creature" type="number" name="hpPerCreature" value="{{defaultHP}}"
-                    min="1" step="1" required>
+                    placeholder="Rolled" min="1" step="1" {{#if hpRequired}}required{{/if}}>
             </label>
             {{#if showArmorClassField}}
             <label class="rally-field">
@@ -42,5 +42,6 @@
             </label>
             {{/if}}
         </div>
+        {{#if hpNote}}<p class="rally-form-note">{{hpNote}}</p>{{/if}}
     </fieldset>
 </form>

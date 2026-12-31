@@ -1,6 +1,7 @@
 import { FLAG_SCOPE } from "../core/constants.js";
 import { clampNumber, getInputValue, getRootElement } from "../core/helpers.js";
 import { getGroupFlags, getHitPointPaths, getMobDisplayName, getSourceActorId, isGroupActor, isPartyProxyGroupActor } from "../actors/group-model.js";
+import { buildCreatures, formatHPPerCreature, getActorCreatures, getCreatureFlags, getLivingCreatures, getMobCreatures } from "../actors/mob-hp.js";
 import { formatMoraleStatus, resetMoraleFlags } from "../actors/morale.js";
 import { canJoinParty, createPartyMember, getPartyMemberActor, getPartyMemberEffects, getPartyMembers, getPartyMemberValue } from "../actors/party-members.js";
 import { setPartyMembers } from "../actors/pc-group.js";
@@ -28,7 +29,7 @@ export async function injectGroupPanel(actor, html)
             sourceActorName: flags.sourceActorName ?? "-",
             creatureCount: Number(flags.creatureCount) || 0,
             remainingCount: Number(flags.remainingCount) || 0,
-            hpPerCreature: Number(flags.hpPerCreature) || 0,
+            hpPerCreature: formatHPPerCreature(flags),
             maxGroupHP: Number(flags.maxGroupHP) || 0,
             currentGroupHP: Number(flags.currentGroupHP) || 0,
             moraleStatus: formatMoraleStatus(flags),
@@ -192,8 +193,7 @@ function wireMobGroupPanelActions(actor, panel)
 
             const flags = getGroupFlags(actor);
             const sourceActorId = String(flags.sourceActorId ?? actor.id ?? "");
-            const hpPerCreature = Math.max(Number(flags.hpPerCreature) || 0, 1);
-            let addedCreatureCount = 0;
+            const joining = [];
 
             for (const droppedActor of droppedActors)
             {
@@ -203,7 +203,7 @@ function wireMobGroupPanelActions(actor, panel)
                 {
                     if (getSourceActorId(droppedActor) === sourceActorId)
                     {
-                        addedCreatureCount += 1;
+                        joining.push(...getActorCreatures(droppedActor));
                     }
                     continue;
                 }
@@ -213,8 +213,9 @@ function wireMobGroupPanelActions(actor, panel)
                 const droppedSourceActorId = String(droppedFlags.sourceActorId ?? droppedActor.id ?? "");
                 if (droppedSourceActorId !== sourceActorId) continue;
 
-                addedCreatureCount += Math.max(Number(droppedFlags.remainingCount) || 0, 0);
+                joining.push(...getActorCreatures(droppedActor));
             }
+            const addedCreatureCount = joining.length;
 
             if (addedCreatureCount < 1)
             {
@@ -222,39 +223,12 @@ function wireMobGroupPanelActions(actor, panel)
                 return;
             }
 
-            const currentFlags = getGroupFlags(actor);
-            const currentCreatureCount = Math.max(Number(currentFlags.creatureCount) || 0, 0);
-            const currentRemainingCount = Math.max(Number(currentFlags.remainingCount) || 0, 0);
-            const currentMaxGroupHP = Math.max(Number(currentFlags.maxGroupHP) || 0, 0);
-            const currentGroupHP = Math.max(Number(currentFlags.currentGroupHP) || 0, 0);
-
-            const hpDelta = addedCreatureCount * hpPerCreature;
-            const nextCreatureCount = currentCreatureCount + addedCreatureCount;
-            const nextRemainingCount = currentRemainingCount + addedCreatureCount;
-            const nextMaxGroupHP = currentMaxGroupHP + hpDelta;
-            const nextCurrentGroupHP = currentGroupHP + hpDelta;
-            const nextName = getMobDisplayName({
-                customName: currentFlags.customName,
-                sourceActorName: currentFlags.sourceActorName ?? actor.name
-            }, nextRemainingCount);
-
-            const updates = {
-                [`flags.${FLAG_SCOPE}.creatureCount`]: nextCreatureCount,
-                [`flags.${FLAG_SCOPE}.remainingCount`]: nextRemainingCount,
-                [`flags.${FLAG_SCOPE}.maxGroupHP`]: nextMaxGroupHP,
-                [`flags.${FLAG_SCOPE}.currentGroupHP`]: nextCurrentGroupHP,
-                name: nextName,
-                "prototypeToken.name": nextName
-            };
-
-            const hpPaths = getHitPointPaths(actor.system ?? {});
-            if (hpPaths)
-            {
-                updates[hpPaths.current] = nextCurrentGroupHP;
-                updates[hpPaths.max] = nextMaxGroupHP;
-            }
-
-            await actor.update(updates);
+            const added = await buildCreatures(joining, {
+                count: addedCreatureCount,
+                hpPerCreature: flags.hpRolled ? null : Math.max(Number(flags.hpPerCreature) || 0, 1),
+                sourceActor: game.actors?.get(sourceActorId) ?? actor
+            });
+            await setMobCreatures(actor, [...getMobCreatures(actor), ...added]);
 
             ui.notifications?.info(tf("RALLY.Notifications.GroupCreaturesAdded", {
                 count: addedCreatureCount,
@@ -316,53 +290,46 @@ async function openRemoveMobCreaturesDialog(groupActor)
 
 async function removeCreaturesFromMobGroup(groupActor, removeCount)
 {
-    const flags = getGroupFlags(groupActor);
-    const hpPerCreature = Math.max(Number(flags.hpPerCreature) || 0, 1);
-    const currentCreatureCount = Math.max(Number(flags.creatureCount) || 0, 0);
-    const currentRemainingCount = Math.max(Number(flags.remainingCount) || 0, 0);
-    const currentMaxGroupHP = Math.max(Number(flags.maxGroupHP) || 0, 0);
-    const currentGroupHP = Math.max(Number(flags.currentGroupHP) || 0, 0);
-
-    const safeRemoveCount = Math.min(removeCount, Math.max(currentRemainingCount - 1, 0));
+    const creatures = getMobCreatures(groupActor);
+    const living = getLivingCreatures(creatures);
+    const safeRemoveCount = Math.min(removeCount, living.length - 1);
     if (safeRemoveCount < 1)
     {
         ui.notifications?.warn(t("RALLY.Errors.GroupRemoveNeedAtLeastOne"));
         return;
     }
 
-    const hpDelta = safeRemoveCount * hpPerCreature;
-    const nextCreatureCount = Math.max(currentCreatureCount - safeRemoveCount, 1);
-    const nextRemainingCount = Math.max(currentRemainingCount - safeRemoveCount, 1);
-    const nextMaxGroupHP = Math.max(currentMaxGroupHP - hpDelta, hpPerCreature);
-    const nextCurrentGroupHP = clampNumber(currentGroupHP - hpDelta, 0, nextMaxGroupHP);
-
-    const nextName = getMobDisplayName({
-        customName: flags.customName,
-        sourceActorName: flags.sourceActorName ?? groupActor.name,
-        creatureCount: nextCreatureCount
-    }, nextRemainingCount);
-    const updates = {
-        [`flags.${FLAG_SCOPE}.creatureCount`]: nextCreatureCount,
-        [`flags.${FLAG_SCOPE}.remainingCount`]: nextRemainingCount,
-        [`flags.${FLAG_SCOPE}.maxGroupHP`]: nextMaxGroupHP,
-        [`flags.${FLAG_SCOPE}.currentGroupHP`]: nextCurrentGroupHP,
-        name: nextName,
-        "prototypeToken.name": nextName
-    };
-
-    const hpPaths = getHitPointPaths(groupActor.system ?? {});
-    if (hpPaths)
-    {
-        updates[hpPaths.current] = nextCurrentGroupHP;
-        updates[hpPaths.max] = nextMaxGroupHP;
-    }
-
-    await groupActor.update(updates);
+    // Take creatures from the back, where they are least likely to be hurt.
+    const leaving = new Set(living.slice(-safeRemoveCount));
+    await setMobCreatures(groupActor, creatures.filter((creature) => !leaving.has(creature)));
     ui.notifications?.info(tf("RALLY.Notifications.GroupCreaturesRemoved", {
         count: safeRemoveCount,
         name: groupActor.name
     }));
     refreshOpenGroupPanels(groupActor);
+}
+
+/** Store a mob's new list of creatures, with the HP and name that follow from it. */
+async function setMobCreatures(groupActor, creatures)
+{
+    const flags = getGroupFlags(groupActor);
+    const creatureFlags = getCreatureFlags(creatures);
+    const name = getMobDisplayName({
+        customName: flags.customName,
+        sourceActorName: flags.sourceActorName ?? groupActor.name,
+        creatureCount: creatureFlags.creatureCount
+    }, creatureFlags.remainingCount);
+
+    const updates = { name, "prototypeToken.name": name };
+    for (const [key, value] of Object.entries(creatureFlags)) updates[`flags.${FLAG_SCOPE}.${key}`] = value;
+
+    const hpPaths = getHitPointPaths(groupActor.system ?? {});
+    if (hpPaths)
+    {
+        updates[hpPaths.current] = creatureFlags.currentGroupHP;
+        updates[hpPaths.max] = creatureFlags.maxGroupHP;
+    }
+    await groupActor.update(updates);
 }
 
 export function refreshGroupPanel(actor, html)
@@ -381,7 +348,7 @@ export function refreshGroupPanel(actor, html)
     setPanelField(panel, "sourceActorName", flags.sourceActorName ?? "-");
     setPanelField(panel, "creatureCount", Number(flags.creatureCount) || 0);
     setPanelField(panel, "remainingCount", Number(flags.remainingCount) || 0);
-    setPanelField(panel, "hpPerCreature", Number(flags.hpPerCreature) || 0);
+    setPanelField(panel, "hpPerCreature", formatHPPerCreature(flags));
     setPanelField(panel, "maxGroupHP", Number(flags.maxGroupHP) || 0);
     setPanelField(panel, "currentGroupHP", Number(flags.currentGroupHP) || 0);
     setPanelInput(panel, "currentGroupHP", Number(flags.currentGroupHP) || 0);

@@ -46,6 +46,18 @@ function getHitDiceHPFormula(actor)
     return dice ? `${dice}d8${modifier ?? ""}` : "";
 }
 
+function getSystemSetting(key)
+{
+    try
+    {
+        return game.settings.get(game.system.id, key);
+    }
+    catch (_error)
+    {
+        return undefined;
+    }
+}
+
 const OSRIC_RULES = {
     getHPFormula: getHitDiceHPFormula,
     moraleEnabledByDefault: true,
@@ -73,6 +85,7 @@ const ADAPTERS = {
     dnd5e: {
         id: "dnd5e",
         getHPFormula: getStoredHPFormula,
+        rollsHP: () => ["yes", "silent"].includes(getSystemSetting("autoRollNPCHP")),
         moraleEnabledByDefault: false,
         moralePathCandidates: MORALE_PATH_CANDIDATES,
         acPathCandidates: AC_PATH_CANDIDATES,
@@ -83,7 +96,13 @@ const ADAPTERS = {
     },
     osric: { ...OSRIC_RULES, id: "osric" },
     // The Advanced Roleplaying System runs OSRIC and AD&D worlds.
-    ars: { ...OSRIC_RULES, id: "ars" }
+    ars: {
+        ...OSRIC_RULES,
+        id: "ars",
+        // Like ARS itself, a monster with a set HP value and no HP formula is not rolled.
+        rollsHP: (actor) => Boolean(getStoredHPFormula(actor)) || !(Number(actor.system?.attributes?.hp?.value) > 0),
+        getMinimumHPPercent: () => Number(getSystemSetting("npcMinimumHPPercent")) || 0
+    }
 };
 
 export function getCurrentSystemId()

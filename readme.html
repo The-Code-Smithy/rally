@@ -57,12 +57,17 @@
     <li>Right-click a base actor.</li>
     <li>Choose <strong>Create Group</strong>.</li>
     <li>Enter the creature count.</li>
-    <li>Confirm or adjust the HP per creature value.</li>
+    <li>Enter the HP per creature, or leave it blank to roll it for each one.</li>
     <li>Click <strong>Create</strong>.</li>
   </ol>
   <p>The module creates a new actor named like <code>Giant Rat x10</code>. When that actor takes damage through its
-    normal HP field, the remaining count is recalculated with <code>floor(currentHP / hpPerCreature)</code>. At 0 HP,
+    normal HP field, the damage uses up one creature at a time and the remaining count follows. At 0 HP,
     the remaining count becomes 0 and linked combatants are marked defeated.</p>
+
+  <p>Each creature keeps its own HP inside the mob, so splitting gives every creature back its own roll and wounds.
+    HP starts out rolled in systems that roll it for each token: ARS, and D&amp;D 5e when its "Hit Points" NPC setting
+    is on. Elsewhere it starts as a fixed number. Selected tokens with different HP keep their own values in any
+    system.</p>
 
   <h3>Party Proxy Groups</h3>
   <ol>
@@ -82,7 +87,9 @@
     <li><code>sourceActorName</code></li>
     <li><code>creatureCount</code></li>
     <li><code>remainingCount</code></li>
-    <li><code>hpPerCreature</code></li>
+    <li><code>hpPerCreature</code> (the average when HP is rolled)</li>
+    <li><code>hpRolled</code></li>
+    <li><code>creatures</code> (each creature's current and maximum HP)</li>
     <li><code>maxGroupHP</code></li>
     <li><code>currentGroupHP</code></li>
     <li><code>isGroupActor</code></li>

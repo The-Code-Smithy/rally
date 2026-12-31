@@ -134,24 +134,6 @@ export function numberCustomName(customName, index)
     return `${customName} (${index + 1})`;
 }
 
-export function calculateRemainingCount({ currentHP, maxGroupHP, creatureCount, hpPerCreature })
-{
-    if (currentHP <= 0) return 0;
-
-    const derivedHPPerCreature = creatureCount > 0 ? (maxGroupHP / creatureCount) : 0;
-    const effectiveHPPerCreature = derivedHPPerCreature > 0 ? derivedHPPerCreature : hpPerCreature;
-    if (effectiveHPPerCreature <= 0) return 0;
-
-    return Math.ceil(currentHP / effectiveHPPerCreature);
-}
-
-export function clampHP(value, max)
-{
-    const numericValue = Number(value) || 0;
-    const numericMax = Math.max(Number(max) || 0, 0);
-    return Math.min(Math.max(numericValue, 0), numericMax);
-}
-
 export function getHitPointPaths(systemData)
 {
     for (const candidate of HP_PATH_CANDIDATES)

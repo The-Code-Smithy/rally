@@ -1,16 +1,15 @@
 import { FLAG_SCOPE, GROUP_MODE_MOB } from "../core/constants.js";
-import { clampNumber } from "../core/helpers.js";
 import { createWallAwareTokenDataForActors } from "../core/token-placement.js";
 import { t, tf } from "../core/text.js";
-import { applyHPUpdate, calculateRemainingCount, getGroupFlags, getHitPointPaths, getMobDisplayName, numberCustomName, parseCustomName } from "../actors/group-model.js";
-import { applyOptionalActorNumericOverride, distributeHPAcrossSplits } from "./group-ui-data-utils.js";
+import { applyHPUpdate, getGroupFlags, getHitPointPaths, getMobDisplayName, numberCustomName, parseCustomName } from "../actors/group-model.js";
+import { getCreatureFlags, getLivingCreatures, getMobCreatures } from "../actors/mob-hp.js";
+import { applyOptionalActorNumericOverride } from "./group-ui-data-utils.js";
 
 export async function createGroupActor(sourceActor, {
     groupName,
     folderId,
-    creatureCount,
-    hpPerCreature,
-    initialCurrentHP,
+    creatures,
+    hpRolled = false,
     moralePath,
     moraleValue,
     armorClassPath,
@@ -21,26 +20,8 @@ export async function createGroupActor(sourceActor, {
     notify = true
 })
 {
-    if (!Number.isInteger(creatureCount) || creatureCount < 1)
-    {
-        ui.notifications?.error(t("RALLY.Errors.InvalidCreatureCount"));
-        return null;
-    }
-
-    if (!Number.isFinite(hpPerCreature) || hpPerCreature < 1)
-    {
-        ui.notifications?.error(t("RALLY.Errors.InvalidHPPerCreature"));
-        return null;
-    }
-
-    const maxGroupHP = creatureCount * hpPerCreature;
-    const currentGroupHP = clampNumber(Number(initialCurrentHP ?? maxGroupHP), 0, maxGroupHP);
-    const remainingCount = calculateRemainingCount({
-        currentHP: currentGroupHP,
-        maxGroupHP,
-        creatureCount,
-        hpPerCreature
-    });
+    const creatureFlags = getCreatureFlags(creatures);
+    const { creatureCount, remainingCount, currentGroupHP, maxGroupHP } = creatureFlags;
     const actorData = sourceActor.toObject();
     const hpPaths = getHitPointPaths(actorData.system ?? {});
     delete actorData._id;
@@ -69,11 +50,8 @@ export async function createGroupActor(sourceActor, {
         sourceActorId: effectiveSourceActorId,
         sourceActorName: effectiveSourceActorName,
         customName,
-        creatureCount,
-        remainingCount,
-        hpPerCreature,
-        maxGroupHP,
-        currentGroupHP,
+        hpRolled,
+        ...creatureFlags,
         moraleCheckedHalf: false,
         moraleRollTotal: null,
         moralePassed: null,
@@ -98,23 +76,21 @@ export async function createGroupActor(sourceActor, {
 export async function splitGroupActor(groupActor, splitCounts, options = {})
 {
     const flags = getGroupFlags(groupActor);
-    const hpPerCreature = Math.max(Number(flags.hpPerCreature) || 0, 1);
-    const totalCurrentHP = Math.max(Number(flags.currentGroupHP) || 0, 0);
+    const living = getLivingCreatures(getMobCreatures(groupActor));
+    if (splitCounts.reduce((total, count) => total + count, 0) !== living.length)
+    {
+        // The mob lost creatures while the dialog was open.
+        ui.notifications?.error(tf("RALLY.Errors.InvalidSplitCountsTotal", { total: living.length }));
+        return;
+    }
+    const creatureSets = splitCounts.map((count) => living.splice(0, count));
+    const hpRolled = Boolean(flags.hpRolled);
     const sourceActor = game.actors?.get(flags.sourceActorId) ?? groupActor;
     const sourceActorId = flags.sourceActorId ?? sourceActor.id;
     const sourceActorName = flags.sourceActorName ?? sourceActor.name;
 
-    const allocatedHP = distributeHPAcrossSplits(totalCurrentHP, splitCounts, hpPerCreature);
-
     const firstCount = splitCounts[0];
-    const firstMaxHP = firstCount * hpPerCreature;
-    const firstCurrentHP = allocatedHP[0];
-    const firstRemainingCount = calculateRemainingCount({
-        currentHP: firstCurrentHP,
-        maxGroupHP: firstMaxHP,
-        creatureCount: firstCount,
-        hpPerCreature
-    });
+    const firstCreatureFlags = getCreatureFlags(creatureSets[0]);
 
     const customName = flags.customName ?? "";
     const nextSingleName = createSingleNamer(getMobDisplayName({ customName, sourceActorName, creatureCount: 1 }, 1));
@@ -123,29 +99,29 @@ export async function splitGroupActor(groupActor, splitCounts, options = {})
         customName: firstCustomName,
         sourceActorName,
         creatureCount: firstCount
-    }, firstRemainingCount);
+    }, firstCount);
     const updates = {
         name: firstName,
         "prototypeToken.name": firstName,
         [`flags.${FLAG_SCOPE}.sourceActorId`]: sourceActorId,
         [`flags.${FLAG_SCOPE}.sourceActorName`]: sourceActorName,
         [`flags.${FLAG_SCOPE}.customName`]: firstCustomName,
-        [`flags.${FLAG_SCOPE}.creatureCount`]: firstCount,
-        [`flags.${FLAG_SCOPE}.remainingCount`]: firstRemainingCount,
-        [`flags.${FLAG_SCOPE}.hpPerCreature`]: hpPerCreature,
-        [`flags.${FLAG_SCOPE}.maxGroupHP`]: firstMaxHP,
-        [`flags.${FLAG_SCOPE}.currentGroupHP`]: firstCurrentHP,
         [`flags.${FLAG_SCOPE}.moraleCheckedHalf`]: false,
         [`flags.${FLAG_SCOPE}.moraleRollTotal`]: null,
         [`flags.${FLAG_SCOPE}.moralePassed`]: null,
         [`flags.${FLAG_SCOPE}.isRouting`]: false
     };
 
+    for (const [key, value] of Object.entries(firstCreatureFlags))
+    {
+        updates[`flags.${FLAG_SCOPE}.${key}`] = value;
+    }
+
     const hpPaths = getHitPointPaths(groupActor.system ?? {});
     if (hpPaths)
     {
-        updates[hpPaths.current] = firstCurrentHP;
-        updates[hpPaths.max] = firstMaxHP;
+        updates[hpPaths.current] = firstCreatureFlags.currentGroupHP;
+        updates[hpPaths.max] = firstCreatureFlags.maxGroupHP;
     }
 
     await groupActor.update(updates);
@@ -155,9 +131,8 @@ export async function splitGroupActor(groupActor, splitCounts, options = {})
     {
         const created = await createGroupActor(sourceActor, {
             groupName: splitCounts[index] === 1 ? nextSingleName() : numberCustomName(customName, index),
-            creatureCount: splitCounts[index],
-            hpPerCreature,
-            initialCurrentHP: allocatedHP[index],
+            creatures: creatureSets[index],
+            hpRolled,
             sourceActorId,
             sourceActorName,
             renderSheet: false,

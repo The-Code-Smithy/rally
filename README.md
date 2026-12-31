@@ -48,10 +48,12 @@ The old data is left in place. Group actors stored in compendiums are not conver
 2. Right-click a base actor.
 3. Choose **Create Group**.
 4. Enter the creature count.
-5. Confirm or adjust the HP per creature value.
+5. Enter the HP per creature, or leave it blank to roll it for each one.
 6. Click **Create**.
 
-The module creates a new actor named like `Giant Rat x10`. When that actor takes damage through its normal HP field, the remaining count is recalculated with `floor(currentHP / hpPerCreature)`. At 0 HP, the remaining count becomes 0 and linked combatants are marked defeated.
+The module creates a new actor named like `Giant Rat x10`. When that actor takes damage through its normal HP field, the damage uses up one creature at a time and the remaining count follows. At 0 HP, the remaining count becomes 0 and linked combatants are marked defeated.
+
+Each creature keeps its own HP inside the mob, so splitting gives every creature back its own roll and wounds. HP starts out rolled in systems that roll it for each token: ARS, and D&D 5e when its "Hit Points" NPC setting is on. Elsewhere it starts as a fixed number. Selected tokens with different HP keep their own values in any system.
 
 ### Party Proxy Groups
 
@@ -72,7 +74,9 @@ Tracked values:
 - `sourceActorName`
 - `creatureCount`
 - `remainingCount`
-- `hpPerCreature`
+- `hpPerCreature` (the average when HP is rolled)
+- `hpRolled`
+- `creatures` (each creature's current and maximum HP)
 - `maxGroupHP`
 - `currentGroupHP`
 - `isGroupActor`

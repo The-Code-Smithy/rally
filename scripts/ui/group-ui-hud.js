@@ -1,10 +1,12 @@
 import { clampNumber, getInputValue, getRootElement } from "../core/helpers.js";
 import { createWallAwareTokenDataForActors } from "../core/token-placement.js";
 import { formatGroupName, getDefaultHPPerCreature, getGroupFlags, getSourceActorId, isGroupActor, isPartyProxyGroupActor, numberCustomName, parseCustomName } from "../actors/group-model.js";
+import { buildCreatures, getActorCreatures, systemRollsHP } from "../actors/mob-hp.js";
+import { getSystemAdapter } from "../systems/system-adapter.js";
 import { createPartyProxyGroupActor, splitPartyProxyGroupActor } from "../actors/pc-group.js";
 import { createGroupActor } from "./group-ui-actors.js";
 import { openSplitGroupDialog } from "./group-ui-dialogs.js";
-import { applyOptionalActorNumericOverride, distributeHPAcrossSplits, getActorFolderOptions, getCreateDialogStatConfig, getFolderIdFromInput, getSelectionHealth, parseOptionalNumericInput, parseSplitCounts, suggestSplitCounts } from "./group-ui-data-utils.js";
+import { getActorFolderOptions, getCreateDialogStatConfig, getFolderIdFromInput, parseOptionalNumericInput, parseSplitCounts, suggestSplitCounts, validateCreatureInputs } from "./group-ui-data-utils.js";
 import { getDialogContentRoot, getNamedInput, isCheckboxChecked, openDialogCompat, renderRallyTemplate } from "./group-ui-dialog-utils.js";
 import { t, tf } from "../core/text.js";
 
@@ -171,9 +173,17 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
     }
 
     const defaultCreatureCount = Math.max(Number(initialCreatureCount) || tokenCount, 1);
-    // Average the living creatures' maximum HP, rounding up.
-    const defaultHP = Math.ceil(getSelectionHealth(selectedTokens).max / defaultCreatureCount)
-        || getDefaultHPPerCreature(sourceActor);
+    const selectedActors = selectedTokens.map((entry) => entry.actor);
+    const readSelection = () => selectedActors.flatMap((actor) => getActorCreatures(actor, { isPlaced: true }));
+    const knownHP = readSelection().filter(Boolean).map((creature) => creature.max);
+    const averageHP = knownHP.length > 0
+        ? Math.ceil(knownHP.reduce((total, value) => total + value, 0) / knownHP.length)
+        : getDefaultHPPerCreature(sourceActor);
+    // A blank HP field keeps each creature's own HP, so start blank whenever they can differ.
+    const hpFormula = getSystemAdapter().getHPFormula(sourceActor);
+    const startRolled = systemRollsHP(sourceActor)
+        || selectedActors.some((actor) => getGroupFlags(actor).hpRolled)
+        || new Set(knownHP).size > 1;
     const defaultName = formatGroupName(sourceActor.name, defaultCreatureCount);
     const defaultFolderId = sourceActor.folder?.id ?? "";
     const defaultGroupCount = 1;
@@ -186,7 +196,11 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
         tokenCount,
         defaultCreatureCount,
         defaultGroupCount,
-        defaultHP,
+        defaultHP: startRolled ? "" : averageHP,
+        hpPlaceholder: hpFormula ? "Rolled" : "Varies",
+        hpNote: hpFormula
+            ? tf("RALLY.DialogHPRollSelectedNote", { formula: hpFormula })
+            : tf("RALLY.DialogHPKeepSelectedNote", { hp: averageHP }),
         maxResultGroupCount: defaultCreatureCount,
         createCountsHint: getCountsHint(defaultCreatureCount),
         folderOptions,
@@ -210,7 +224,8 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
                     const creatureCount = Number(getInputValue(html, "creatureCount"));
                     const resultGroupCount = Number(getInputValue(html, "resultGroupCount"));
                     const groupCountsRaw = String(getInputValue(html, "groupCounts") ?? "");
-                    const hpPerCreature = Number(getInputValue(html, "hpPerCreature"));
+                    const hpPerCreature = parseOptionalNumericInput(getInputValue(html, "hpPerCreature"));
+                    if (!validateCreatureInputs(creatureCount, hpPerCreature)) return;
                     const replaceSelectedTokens = isCheckboxChecked(html, "replaceSelectedTokens");
                     const moraleValue = createStats.showMoraleField
                         ? parseOptionalNumericInput(getInputValue(html, "morale"))
@@ -252,9 +267,11 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
                         requestedCounts = parsedCounts;
                     }
 
-                    // Everyone starts at full HP, less any damage the selected creatures already have.
-                    const startingHP = creatureCount * hpPerCreature - getSelectionHealth(selectedTokens).damage;
-                    const allocatedCurrentHP = distributeHPAcrossSplits(startingHP, requestedCounts, hpPerCreature);
+                    const creatures = await buildCreatures(readSelection(), {
+                        count: creatureCount,
+                        hpPerCreature,
+                        sourceActor
+                    });
 
                     const createdActors = [];
                     for (let index = 0; index < requestedCounts.length; index++)
@@ -263,9 +280,8 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
                         const createdActor = await createGroupActor(sourceActor, {
                             groupName: numberCustomName(parseCustomName(groupName, sourceActor.name), index),
                             folderId,
-                            creatureCount: count,
-                            hpPerCreature,
-                            initialCurrentHP: allocatedCurrentHP[index],
+                            creatures: creatures.splice(0, count),
+                            hpRolled: hpPerCreature === null,
                             moralePath: createStats.moralePath,
                             moraleValue,
                             armorClassPath: createStats.armorClassPath,

@@ -1,5 +1,6 @@
 import { FLAG_SCOPE, UPDATE_GUARD } from "../core/constants.js";
-import { calculateRemainingCount, clampHP, getActorHPState, getGroupFlags, getMobDisplayName, parseCustomName } from "./group-model.js";
+import { getGroupFlags, getMobDisplayName, parseCustomName } from "./group-model.js";
+import { getCreatureFlags, getMobCreatures } from "./mob-hp.js";
 import { maybeRunMoraleCheck } from "./morale.js";
 
 const pendingSyncs = new Map();
@@ -19,17 +20,9 @@ export function syncGroupActor(actor, changed = {})
 async function applyGroupSync(actor, changed)
 {
     const flags = getGroupFlags(actor);
-    const hpPerCreature = Number(flags.hpPerCreature) || 0;
     const previousHP = Number(flags.currentGroupHP) || 0;
-    const hpState = getActorHPState(actor);
-    const currentGroupHP = clampHP(hpState.current, hpState.max || flags.maxGroupHP);
-    const maxGroupHP = Math.max(Number(hpState.max) || Number(flags.maxGroupHP) || 0, 0);
-    const remainingCount = calculateRemainingCount({
-        currentHP: currentGroupHP,
-        maxGroupHP,
-        creatureCount: Number(flags.creatureCount) || 0,
-        hpPerCreature
-    });
+    const creatureFlags = getCreatureFlags(getMobCreatures(actor));
+    const { currentGroupHP, maxGroupHP, remainingCount } = creatureFlags;
     const sourceActorName = flags.sourceActorName || actor.name;
     let customName = flags.customName ?? "";
     let displayName = getMobDisplayName({ customName, sourceActorName }, remainingCount);
@@ -42,17 +35,9 @@ async function applyGroupSync(actor, changed)
         displayName = getMobDisplayName({ customName, sourceActorName }, remainingCount);
         updates[`flags.${FLAG_SCOPE}.customName`] = customName;
     }
-    if (currentGroupHP !== Number(flags.currentGroupHP))
+    for (const [key, value] of Object.entries(creatureFlags))
     {
-        updates[`flags.${FLAG_SCOPE}.currentGroupHP`] = currentGroupHP;
-    }
-    if (maxGroupHP !== Number(flags.maxGroupHP))
-    {
-        updates[`flags.${FLAG_SCOPE}.maxGroupHP`] = maxGroupHP;
-    }
-    if (remainingCount !== Number(flags.remainingCount))
-    {
-        updates[`flags.${FLAG_SCOPE}.remainingCount`] = remainingCount;
+        if (JSON.stringify(value) !== JSON.stringify(flags[key])) updates[`flags.${FLAG_SCOPE}.${key}`] = value;
     }
     if (actor.name !== displayName)
     {
