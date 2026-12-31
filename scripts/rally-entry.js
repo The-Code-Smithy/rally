@@ -1,5 +1,5 @@
 import { FLAG_SCOPE, MODULE_ID, UPDATE_GUARD } from "./core/constants.js";
-import { getActorFolderFromDirectoryLi, getActorFromDirectoryLi, isGroupActor, isMobGroupActor } from "./actors/group-model.js";
+import { getActorFolderFromDirectoryLi, getActorFromDirectoryLi, isGroupActor, isMobGroupActor, isSingleCreature } from "./actors/group-model.js";
 import
 {
     injectTokenHudGroupAction,
@@ -8,10 +8,11 @@ import
     injectGroupPanel,
     openCreateGroupDialog,
     refreshOpenGroupPanels,
+    removeGroupPanel,
     showQuickStartPrompt,
     wireGroupPanelActions
 } from "./ui/group-ui.js";
-import { syncGroupActor } from "./actors/group-sync.js";
+import { syncGroupActor, syncSingleCreature } from "./actors/group-sync.js";
 import { removeTokenCountBadge, renderTokenCountBadge } from "./actors/actor-badge.js";
 import { ensureUniqueGroupActorToken } from "./actors/group-token-isolation.js";
 import { getSystemAdapter } from "./systems/system-adapter.js";
@@ -118,6 +119,12 @@ Hooks.on("getFolderContextOptions", (app, entryOptions) =>
 Hooks.on("updateActor", async (actor, changed, options) =>
 {
     if (options?.[UPDATE_GUARD]) return;
+    if (isSingleCreature(actor))
+    {
+        const justBecameSingle = changed.flags?.[FLAG_SCOPE]?.creatureCount !== undefined;
+        if (justBecameSingle && game.users?.activeGM?.id === game.user?.id) await syncSingleCreature(actor);
+        return;
+    }
     if (!isGroupActor(actor)) return;
     if (isMobGroupActor(actor))
     {
@@ -129,7 +136,13 @@ Hooks.on("updateActor", async (actor, changed, options) =>
 Hooks.on("renderActorSheetV2", async (app, element) =>
 {
     const actor = app.actor ?? app.document;
-    if (!(actor instanceof Actor) || !isGroupActor(actor)) return;
+    if (!(actor instanceof Actor)) return;
+    if (!isGroupActor(actor))
+    {
+        // An open sheet keeps its old panel when a mob becomes a single creature.
+        removeGroupPanel(element);
+        return;
+    }
     await injectGroupPanel(actor, element);
     wireGroupPanelActions(actor, element);
 });

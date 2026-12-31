@@ -1,6 +1,6 @@
 import { FLAG_SCOPE } from "../core/constants.js";
 import { clampNumber, getInputValue, getRootElement } from "../core/helpers.js";
-import { getGroupFlags, getHitPointPaths, getMobDisplayName, isGroupActor, isPartyProxyGroupActor } from "../actors/group-model.js";
+import { getGroupFlags, getHitPointPaths, getMobDisplayName, getSourceActorId, isGroupActor, isPartyProxyGroupActor } from "../actors/group-model.js";
 import { formatMoraleStatus, resetMoraleFlags } from "../actors/morale.js";
 import { canJoinParty, createPartyMember, getPartyMemberActor, getPartyMemberEffects, getPartyMembers, getPartyMemberValue } from "../actors/party-members.js";
 import { setPartyMembers } from "../actors/pc-group.js";
@@ -60,6 +60,11 @@ export async function injectGroupPanel(actor, html)
     }
 
     refreshGroupPanel(actor, root);
+}
+
+export function removeGroupPanel(html)
+{
+    getRootElement(html)?.querySelectorAll(".rally-panel").forEach((node) => node.remove());
 }
 
 export function wireGroupPanelActions(actor, html)
@@ -196,7 +201,7 @@ function wireMobGroupPanelActions(actor, panel)
 
                 if (!isGroupActor(droppedActor))
                 {
-                    if (String(droppedActor.id ?? "") === sourceActorId)
+                    if (getSourceActorId(droppedActor) === sourceActorId)
                     {
                         addedCreatureCount += 1;
                     }
@@ -333,7 +338,8 @@ async function removeCreaturesFromMobGroup(groupActor, removeCount)
 
     const nextName = getMobDisplayName({
         customName: flags.customName,
-        sourceActorName: flags.sourceActorName ?? groupActor.name
+        sourceActorName: flags.sourceActorName ?? groupActor.name,
+        creatureCount: nextCreatureCount
     }, nextRemainingCount);
     const updates = {
         [`flags.${FLAG_SCOPE}.creatureCount`]: nextCreatureCount,

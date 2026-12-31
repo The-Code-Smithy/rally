@@ -68,9 +68,23 @@ export function getGroupFlags(actor)
     return actor.flags?.[FLAG_SCOPE] ?? {};
 }
 
+/** True for a working mob or party. A mob of one creature behaves as a normal actor. */
 export function isGroupActor(actor)
 {
-    return Boolean(getGroupFlags(actor).isGroupActor);
+    return Boolean(getGroupFlags(actor).isGroupActor) && !isSingleCreature(actor);
+}
+
+/** True for one creature that was split off from a mob, or is all that a GM left in it. */
+export function isSingleCreature(actor)
+{
+    const flags = getGroupFlags(actor);
+    return Boolean(flags.isGroupActor) && getGroupMode(actor) === GROUP_MODE_MOB && Number(flags.creatureCount) === 1;
+}
+
+/** The actor a mob or single creature was made from, so matching creatures can be grouped again. */
+export function getSourceActorId(actor)
+{
+    return String(getGroupFlags(actor).sourceActorId ?? actor.id ?? "");
 }
 
 export function getGroupMode(actor)
@@ -106,8 +120,9 @@ export function parseCustomName(name, sourceActorName)
 }
 
 /** Custom names stay as typed. If one ends in a count, such as "Raiders x5", the count is kept current. */
-export function getMobDisplayName({ customName, sourceActorName }, remainingCount)
+export function getMobDisplayName({ customName, sourceActorName, creatureCount }, remainingCount)
 {
+    if (creatureCount === 1) return (customName || sourceActorName).replace(COUNT_SUFFIX, "");
     if (!customName) return formatGroupName(sourceActorName, remainingCount);
     return customName.replace(COUNT_SUFFIX, ` x${remainingCount}`);
 }

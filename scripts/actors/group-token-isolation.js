@@ -1,4 +1,4 @@
-import { isGroupActor } from "./group-model.js";
+import { isGroupActor, isSingleCreature } from "./group-model.js";
 
 export async function ensureUniqueGroupActorToken(tokenDocument, options = {})
 {
@@ -11,7 +11,7 @@ export async function ensureUniqueGroupActorToken(tokenDocument, options = {})
 
     const actor = tokenDocument.actor;
     if (!(actor instanceof Actor)) return;
-    if (!isGroupActor(actor)) return;
+    if (!isGroupActor(actor) && !isSingleCreature(actor)) return;
 
     const duplicateToken = (scene.tokens ?? []).some((entry) =>
         entry.id !== tokenDocument.id && entry.actorId === tokenDocument.actorId

@@ -48,7 +48,11 @@ export async function createGroupActor(sourceActor, {
     const effectiveSourceActorId = sourceActorId ?? sourceActor.id;
     const effectiveSourceActorName = sourceActorName ?? sourceActor.name;
     const customName = parseCustomName(groupName, effectiveSourceActorName);
-    const resolvedGroupName = getMobDisplayName({ customName, sourceActorName: effectiveSourceActorName }, remainingCount);
+    const resolvedGroupName = getMobDisplayName({
+        customName,
+        sourceActorName: effectiveSourceActorName,
+        creatureCount
+    }, remainingCount);
     actorData.name = resolvedGroupName;
     if (folderId !== undefined)
     {
@@ -113,12 +117,19 @@ export async function splitGroupActor(groupActor, splitCounts, options = {})
     });
 
     const customName = flags.customName ?? "";
-    const firstName = getMobDisplayName({ customName, sourceActorName }, firstRemainingCount);
+    const nextSingleName = createSingleNamer(getMobDisplayName({ customName, sourceActorName, creatureCount: 1 }, 1));
+    const firstCustomName = firstCount === 1 ? nextSingleName() : customName;
+    const firstName = getMobDisplayName({
+        customName: firstCustomName,
+        sourceActorName,
+        creatureCount: firstCount
+    }, firstRemainingCount);
     const updates = {
         name: firstName,
         "prototypeToken.name": firstName,
         [`flags.${FLAG_SCOPE}.sourceActorId`]: sourceActorId,
         [`flags.${FLAG_SCOPE}.sourceActorName`]: sourceActorName,
+        [`flags.${FLAG_SCOPE}.customName`]: firstCustomName,
         [`flags.${FLAG_SCOPE}.creatureCount`]: firstCount,
         [`flags.${FLAG_SCOPE}.remainingCount`]: firstRemainingCount,
         [`flags.${FLAG_SCOPE}.hpPerCreature`]: hpPerCreature,
@@ -143,7 +154,7 @@ export async function splitGroupActor(groupActor, splitCounts, options = {})
     for (let index = 1; index < splitCounts.length; index++)
     {
         const created = await createGroupActor(sourceActor, {
-            groupName: numberCustomName(customName, index),
+            groupName: splitCounts[index] === 1 ? nextSingleName() : numberCustomName(customName, index),
             creatureCount: splitCounts[index],
             hpPerCreature,
             initialCurrentHP: allocatedHP[index],
@@ -164,6 +175,18 @@ export async function splitGroupActor(groupActor, splitCounts, options = {})
         name: groupActor.name,
         count: splitCounts.length
     }));
+}
+
+/** Names split-off creatures "Ogre #1", "Ogre #2" and so on, skipping numbers already used on the scene. */
+function createSingleNamer(baseName)
+{
+    const used = new Set(Array.from(canvas?.scene?.tokens ?? []).map((token) => token.name));
+    let number = 0;
+    return () =>
+    {
+        do number += 1; while (used.has(`${baseName} #${number}`));
+        return `${baseName} #${number}`;
+    };
 }
 
 async function placeCreatedSplitTokens(createdActors, referenceToken)

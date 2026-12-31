@@ -9,7 +9,7 @@ import { createGroupActor, splitGroupActor } from "./group-ui-actors.js";
 export async function openCreateGroupDialog(actor)
 {
     const defaultHP = getDefaultHPPerCreature(actor);
-    const defaultName = formatGroupName(actor.name, 1);
+    const defaultName = formatGroupName(actor.name, 2);
     const defaultFolderId = actor.folder?.id ?? "";
     const folderOptions = getActorFolderOptions(defaultFolderId);
     const createStats = getCreateDialogStatConfig(actor);

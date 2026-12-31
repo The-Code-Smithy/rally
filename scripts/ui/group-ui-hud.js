@@ -1,6 +1,6 @@
 import { clampNumber, getInputValue, getRootElement } from "../core/helpers.js";
 import { createWallAwareTokenDataForActors } from "../core/token-placement.js";
-import { formatGroupName, getDefaultHPPerCreature, getGroupFlags, getHitPointPaths, isGroupActor, isPartyProxyGroupActor, numberCustomName, parseCustomName } from "../actors/group-model.js";
+import { formatGroupName, getDefaultHPPerCreature, getGroupFlags, getHitPointPaths, getSourceActorId, isGroupActor, isPartyProxyGroupActor, numberCustomName, parseCustomName } from "../actors/group-model.js";
 import { createPartyProxyGroupActor, splitPartyProxyGroupActor } from "../actors/pc-group.js";
 import { createGroupActor } from "./group-ui-actors.js";
 import { openSplitGroupDialog } from "./group-ui-dialogs.js";
@@ -418,17 +418,10 @@ function getSelectedTokenGroupingData(token)
     if (!tokenActors.every((actor) => actor instanceof Actor)) return null;
 
     const firstActor = tokenActors[0];
-    const firstFlags = isGroupActor(firstActor) ? getGroupFlags(firstActor) : null;
-    const sourceActorId = String(firstFlags?.sourceActorId ?? firstActor.id ?? "");
+    const sourceActorId = getSourceActorId(firstActor);
     if (!sourceActorId) return null;
 
-    const hasSameSource = tokenActors.every((actor) =>
-    {
-        if (!(actor instanceof Actor)) return false;
-        if (!isGroupActor(actor)) return String(actor.id ?? "") === sourceActorId;
-        const flags = getGroupFlags(actor);
-        return String(flags.sourceActorId ?? actor.id ?? "") === sourceActorId;
-    });
+    const hasSameSource = tokenActors.every((actor) => getSourceActorId(actor) === sourceActorId);
     if (!hasSameSource) return null;
 
     const totalCreatureCount = tokenActors.reduce((sum, actor) =>
