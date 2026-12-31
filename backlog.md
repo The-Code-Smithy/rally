@@ -1,4 +1,4 @@
-# Mob Tokens — Backlog
+# Rally — Backlog
 
 ## Ready To Ship (v0.7.4)
 

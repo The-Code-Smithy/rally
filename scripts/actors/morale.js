@@ -1,14 +1,14 @@
 import { FLAG_SCOPE, MODULE_ID, UPDATE_GUARD } from "../core/constants.js";
 import { escapeHtml } from "../core/helpers.js";
 import { t, tf } from "../core/text.js";
-import { getGroupFlags, getMoraleTarget } from "./group-model.js";
+import { getGroupFlags, getMoraleCheck } from "./group-model.js";
 
 export function formatMoraleStatus(flags)
 {
-    if (flags.isRouting) return t("MOBTOKENS.MoraleRouting");
-    if (flags.moralePassed === true) return t("MOBTOKENS.MoraleSteady");
-    if (flags.moraleCheckedHalf) return t("MOBTOKENS.MoraleChecked");
-    return t("MOBTOKENS.MoralePending");
+    if (flags.isRouting) return t("RALLY.MoraleRouting");
+    if (flags.moralePassed === true) return t("RALLY.MoraleSteady");
+    if (flags.moraleCheckedHalf) return t("RALLY.MoraleChecked");
+    return t("RALLY.MoralePending");
 }
 
 export async function resetMoraleFlags(actor)
@@ -33,9 +33,9 @@ export async function maybeRunMoraleCheck(actor, { updates, previousHP, currentG
     const crossedThreshold = previousHP > threshold && currentGroupHP <= threshold;
     if (!crossedThreshold || currentGroupHP <= 0 || remainingCount <= 0) return;
 
-    const moraleTarget = getMoraleTarget(actor);
-    const roll = await (new Roll("2d6")).evaluate();
-    const passed = roll.total <= moraleTarget;
+    const { formula, target, label: moraleTarget } = getMoraleCheck(actor);
+    const roll = await (new Roll(formula)).evaluate();
+    const passed = roll.total <= target;
 
     updates[`flags.${FLAG_SCOPE}.moraleCheckedHalf`] = true;
     updates[`flags.${FLAG_SCOPE}.moraleRollTotal`] = roll.total;
@@ -43,10 +43,10 @@ export async function maybeRunMoraleCheck(actor, { updates, previousHP, currentG
     updates[`flags.${FLAG_SCOPE}.isRouting`] = !passed;
 
     const outcome = passed
-        ? t("MOBTOKENS.MoraleResultPass")
-        : t("MOBTOKENS.MoraleResultFail");
+        ? t("RALLY.MoraleResultPass")
+        : t("RALLY.MoraleResultFail");
 
-    const moraleMessage = tf("MOBTOKENS.MoraleChatMessage", {
+    const moraleMessage = tf("RALLY.MoraleChatMessage", {
         actorName: actor.name,
         rollTotal: roll.total,
         moraleTarget,
@@ -84,7 +84,7 @@ export async function maybeRunMoraleCheck(actor, { updates, previousHP, currentG
 
     if (!passed)
     {
-        ui.notifications?.warn(tf("MOBTOKENS.MoraleNotificationRouting", {
+        ui.notifications?.warn(tf("RALLY.MoraleNotificationRouting", {
             actorName: actor.name
         }));
     }

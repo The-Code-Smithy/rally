@@ -23,13 +23,13 @@ export async function createGroupActor(sourceActor, {
 {
     if (!Number.isInteger(creatureCount) || creatureCount < 1)
     {
-        ui.notifications?.error(t("MOBTOKENS.Errors.InvalidCreatureCount"));
+        ui.notifications?.error(t("RALLY.Errors.InvalidCreatureCount"));
         return null;
     }
 
     if (!Number.isFinite(hpPerCreature) || hpPerCreature < 1)
     {
-        ui.notifications?.error(t("MOBTOKENS.Errors.InvalidHPPerCreature"));
+        ui.notifications?.error(t("RALLY.Errors.InvalidHPPerCreature"));
         return null;
     }
 
@@ -82,7 +82,7 @@ export async function createGroupActor(sourceActor, {
 
     if (notify)
     {
-        ui.notifications?.info(tf("MOBTOKENS.Notifications.GroupCreated", {
+        ui.notifications?.info(tf("RALLY.Notifications.GroupCreated", {
             name: createdActor.name
         }));
     }
@@ -155,7 +155,7 @@ export async function splitGroupActor(groupActor, splitCounts, options = {})
         await placeCreatedSplitTokens(createdActors, options?.referenceToken);
     }
 
-    ui.notifications?.info(tf("MOBTOKENS.Notifications.GroupSplit", {
+    ui.notifications?.info(tf("RALLY.Notifications.GroupSplit", {
         name: groupActor.name,
         count: splitCounts.length
     }));

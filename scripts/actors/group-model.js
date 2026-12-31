@@ -1,6 +1,6 @@
-import { FLAG_SCOPE, GROUP_MODE_MOB, GROUP_MODE_PARTY_PROXY, HP_PATH_CANDIDATES, MORALE_PATH_CANDIDATES } from "../core/constants.js";
-import { clampNumber } from "../core/helpers.js";
+import { FLAG_SCOPE, GROUP_MODE_MOB, GROUP_MODE_PARTY_PROXY, HP_PATH_CANDIDATES } from "../core/constants.js";
 import { getSystemAdapter } from "../systems/system-adapter.js";
+import { parseHitDice, resolveMoraleCheck } from "./morale-rules.js";
 
 export function getActorFromDirectoryLi(li)
 {
@@ -188,22 +188,23 @@ export function getDefaultHPPerCreature(actor)
     return Math.max(hpState.max || hpState.current || 1, 1);
 }
 
-export function getMoraleTarget(actor)
+export function getMoraleCheck(actor)
 {
-    const adapterPaths = getSystemAdapter().moralePathCandidates;
-    const moralePaths = Array.isArray(adapterPaths) && adapterPaths.length > 0
-        ? adapterPaths
-        : MORALE_PATH_CANDIDATES;
+    const adapter = getSystemAdapter();
+    return resolveMoraleCheck(getStoredMorale(actor, adapter.moralePathCandidates), {
+        hitDice: parseHitDice(adapter.hitDicePath ? foundry.utils.getProperty(actor, adapter.hitDicePath) : null),
+        percentileByDefault: adapter.percentileMorale,
+        lowScoreFormula: adapter.lowMoraleFormula
+    });
+}
 
-    for (const path of moralePaths)
+function getStoredMorale(actor, paths)
+{
+    for (const path of paths)
     {
         const value = foundry.utils.getProperty(actor, path);
-        const numericValue = Number(value);
-        if (Number.isFinite(numericValue))
-        {
-            return clampNumber(numericValue, 2, 12);
-        }
+        if (typeof value === "string" || typeof value === "number") return value;
     }
 
-    return 7;
+    return null;
 }

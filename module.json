@@ -1,7 +1,7 @@
 {
-    "id": "mob-tokens",
-    "title": "Mob Tokens",
-    "description": "Combine identical creatures into a single mob token with pooled HP, split mobs mid-encounter, and track surviving creature counts automatically.",
+    "id": "rally",
+    "title": "Rally: Group Tokens & Mobs",
+    "description": "Rally your party. Rally the horde. Combine identical creatures into a single token with pooled HP, split mobs mid-encounter, track survivors and morale automatically, and move a party as one token.",
     "version": "0.7.4",
     "authors": [
         {
@@ -14,10 +14,10 @@
         "maximum": "14"
     },
     "esmodules": [
-        "scripts/mob-tokens-entry.js"
+        "scripts/rally-entry.js"
     ],
     "styles": [
-        "styles/mob-tokens.css"
+        "styles/rally.css"
     ],
     "flags": {}
 }

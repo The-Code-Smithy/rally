@@ -91,7 +91,7 @@ async function syncActiveTokens(actor, displayName, isDefeated)
             }
             else
             {
-                // Only clear or restore overlays that mob-tokens previously replaced.
+                // Only clear or restore overlays that rally previously replaced.
                 if (currentOverlay === defeatedIcon)
                 {
                     tokenUpdates.overlayEffect = savedOverlay || null;

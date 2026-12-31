@@ -4,7 +4,7 @@ export async function ensureUniqueGroupActorToken(tokenDocument, options = {})
 {
     if (!game.user?.isGM) return;
     if (!tokenDocument?.actorLink) return;
-    if (options?.actorGrouperSkipIsolation) return;
+    if (options?.rallySkipIsolation) return;
 
     const scene = tokenDocument.parent;
     if (!scene) return;

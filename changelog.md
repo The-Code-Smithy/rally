@@ -1,6 +1,11 @@
-# Mob Tokens — Changelog
+# Rally — Changelog
 
 ## Unreleased
+
+- Renamed the module from Mob Tokens to Rally. The module ID is now `rally`.
+- Existing Mob Tokens groups and settings are copied to Rally once per world, after Mob Tokens is disabled.
+- Fixed morale checks on OSRIC/ARS. Percentile scores were rolled on 2d6 and always passed, and blank scores almost always failed. Scores now roll the matching dice, and a blank score uses 50% + 5% per Hit Die.
+- Removed unused duplicate entry scripts.
 
 ## 0.7.4
 

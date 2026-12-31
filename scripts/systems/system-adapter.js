@@ -25,13 +25,25 @@ const OSRIC_AC_PATHS = [
     ...AC_PATH_CANDIDATES
 ];
 
+const OSRIC_RULES = {
+    moraleEnabledByDefault: true,
+    moralePathCandidates: [...OSRIC_MORALE_PATHS, ...MORALE_PATH_CANDIDATES],
+    acPathCandidates: OSRIC_AC_PATHS,
+    percentileMorale: true,
+    lowMoraleFormula: "2d10",
+    hitDicePath: "system.hitdice",
+    defaultArmorClassValue: 10,
+    shouldShowMoraleUI: (enabledSetting) => Boolean(enabledSetting)
+};
+
 const ADAPTERS = {
     generic: {
         id: "generic",
         moraleEnabledByDefault: true,
         moralePathCandidates: MORALE_PATH_CANDIDATES,
         acPathCandidates: AC_PATH_CANDIDATES,
-        defaultMoraleValue: 50,
+        percentileMorale: false,
+        lowMoraleFormula: "2d6",
         defaultArmorClassValue: 10,
         shouldShowMoraleUI: (enabledSetting) => Boolean(enabledSetting)
     },
@@ -40,19 +52,14 @@ const ADAPTERS = {
         moraleEnabledByDefault: false,
         moralePathCandidates: MORALE_PATH_CANDIDATES,
         acPathCandidates: AC_PATH_CANDIDATES,
-        defaultMoraleValue: 50,
+        percentileMorale: false,
+        lowMoraleFormula: "2d6",
         defaultArmorClassValue: 10,
         shouldShowMoraleUI: (enabledSetting) => Boolean(enabledSetting)
     },
-    osric: {
-        id: "osric",
-        moraleEnabledByDefault: true,
-        moralePathCandidates: [...OSRIC_MORALE_PATHS, ...MORALE_PATH_CANDIDATES],
-        acPathCandidates: OSRIC_AC_PATHS,
-        defaultMoraleValue: 50,
-        defaultArmorClassValue: 10,
-        shouldShowMoraleUI: (enabledSetting) => Boolean(enabledSetting)
-    }
+    osric: { ...OSRIC_RULES, id: "osric" },
+    // The Advanced Roleplaying System runs OSRIC and AD&D worlds.
+    ars: { ...OSRIC_RULES, id: "ars" }
 };
 
 export function getCurrentSystemId()

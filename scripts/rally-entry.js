@@ -15,6 +15,7 @@ import { syncGroupActor } from "./actors/group-sync.js";
 import { removeTokenCountBadge, renderTokenCountBadge } from "./actors/actor-badge.js";
 import { ensureUniqueGroupActorToken } from "./actors/group-token-isolation.js";
 import { getSystemAdapter } from "./systems/system-adapter.js";
+import { migrateFromMobTokens } from "./core/migration.js";
 import { t } from "./core/text.js";
 
 Hooks.once("init", () =>
@@ -41,8 +42,8 @@ Hooks.once("init", () =>
     });
 
     game.settings.register(MODULE_ID, "welcomePromptSeen", {
-        name: "Mob Tokens Welcome Prompt Seen",
-        hint: "Tracks whether the world has already shown the Mob Tokens quick-start prompt.",
+        name: "Rally Welcome Prompt Seen",
+        hint: "Tracks whether the world has already shown the Rally quick-start prompt.",
         scope: "world",
         config: false,
         type: Boolean,
@@ -50,8 +51,17 @@ Hooks.once("init", () =>
     });
 
     game.settings.register(MODULE_ID, "moraleSettingInitialized", {
-        name: "Mob Tokens Morale Setting Initialized",
+        name: "Rally Morale Setting Initialized",
         hint: "Tracks whether morale default has been initialized for this world.",
+        scope: "world",
+        config: false,
+        type: Boolean,
+        default: false
+    });
+
+    game.settings.register(MODULE_ID, "legacyMigrated", {
+        name: "Rally Migrated From Mob Tokens",
+        hint: "Tracks whether data from the former Mob Tokens module has been copied over.",
         scope: "world",
         config: false,
         type: Boolean,
@@ -61,8 +71,10 @@ Hooks.once("init", () =>
 
 Hooks.once("ready", async () =>
 {
-    if (!game.user?.isGM) return;
+    // One GM client handles world setup, so two GMs can't run the migration at once.
+    if (!game.user?.isGM || game.users?.activeGM?.id !== game.user.id) return;
 
+    await migrateFromMobTokens();
     await ensureMoraleSettingInitialized();
 
     const welcomePromptSeen = game.settings.get(MODULE_ID, "welcomePromptSeen");
@@ -158,7 +170,7 @@ function addActorContextEntries(entryOptions)
 {
     if (!Array.isArray(entryOptions)) return;
 
-    const createLabel = t("MOBTOKENS.ContextCreateGroup");
+    const createLabel = t("RALLY.ContextCreateGroup");
     if (!entryOptions.some((entry) => entry.label === createLabel || entry.name === createLabel))
     {
         entryOptions.push({
@@ -176,7 +188,7 @@ function addActorContextEntries(entryOptions)
                 const actor = getActorFromDirectoryLi(li);
                 if (!(actor instanceof Actor))
                 {
-                    ui.notifications?.error(t("MOBTOKENS.Errors.ActorNotFound"));
+                    ui.notifications?.error(t("RALLY.Errors.ActorNotFound"));
                     return;
                 }
 
@@ -185,7 +197,7 @@ function addActorContextEntries(entryOptions)
         });
     }
 
-    const splitLabel = t("MOBTOKENS.ContextSplitGroup");
+    const splitLabel = t("RALLY.ContextSplitGroup");
     if (!entryOptions.some((entry) => entry.label === splitLabel || entry.name === splitLabel))
     {
         entryOptions.push({
@@ -205,7 +217,7 @@ function addActorContextEntries(entryOptions)
                 const actor = getActorFromDirectoryLi(li);
                 if (!(actor instanceof Actor))
                 {
-                    ui.notifications?.error(t("MOBTOKENS.Errors.ActorNotFound"));
+                    ui.notifications?.error(t("RALLY.Errors.ActorNotFound"));
                     return;
                 }
 
@@ -214,7 +226,7 @@ function addActorContextEntries(entryOptions)
         });
     }
 
-    const createPartyLabel = t("MOBTOKENS.ContextCreatePartyGroup");
+    const createPartyLabel = t("RALLY.ContextCreatePartyGroup");
     if (!entryOptions.some((entry) => entry.label === createPartyLabel || entry.name === createPartyLabel))
     {
         entryOptions.push({
@@ -239,7 +251,7 @@ function addActorFolderContextEntries(entryOptions)
 {
     if (!Array.isArray(entryOptions)) return;
 
-    const createPartyFromFolderLabel = t("MOBTOKENS.ContextCreatePartyGroupFromFolder");
+    const createPartyFromFolderLabel = t("RALLY.ContextCreatePartyGroupFromFolder");
     if (entryOptions.some((entry) => entry.label === createPartyFromFolderLabel || entry.name === createPartyFromFolderLabel)) return;
 
     entryOptions.push({
@@ -262,7 +274,7 @@ function addActorFolderContextEntries(entryOptions)
             const folder = getActorFolderFromDirectoryLi(li);
             if (!folder)
             {
-                ui.notifications?.error(t("MOBTOKENS.Errors.ActorNotFound"));
+                ui.notifications?.error(t("RALLY.Errors.ActorNotFound"));
                 return;
             }
 
@@ -274,7 +286,7 @@ function addActorFolderContextEntries(entryOptions)
 
             if (actorsInFolder.length < 2)
             {
-                ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidPartyActorSelectionCount"));
+                ui.notifications?.warn(t("RALLY.Errors.InvalidPartyActorSelectionCount"));
                 return;
             }
 

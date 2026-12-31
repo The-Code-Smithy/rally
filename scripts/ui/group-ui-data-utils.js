@@ -1,5 +1,6 @@
 import { clampNumber } from "../core/helpers.js";
 import { getSystemAdapter } from "../systems/system-adapter.js";
+import { getMoraleCheck } from "../actors/group-model.js";
 import { t } from "../core/text.js";
 
 export function getCreateDialogStatConfig(actor)
@@ -11,7 +12,7 @@ export function getCreateDialogStatConfig(actor)
     return {
         showMoraleField: Boolean(moralePath),
         moralePath,
-        defaultMorale: resolveNumericValue(actor, moralePath, adapter.defaultMoraleValue ?? 50),
+        defaultMorale: getMoraleCheck(actor).target,
         showArmorClassField: Boolean(armorClassPath),
         armorClassPath,
         defaultArmorClass: resolveNumericValue(actor, armorClassPath, adapter.defaultArmorClassValue ?? 10)
@@ -76,7 +77,7 @@ export function getActorFolderOptions(defaultFolderId = "")
 {
     const options = [{
         id: "",
-        label: t("MOBTOKENS.DialogFolderRoot"),
+        label: t("RALLY.DialogFolderRoot"),
         selected: !defaultFolderId
     }];
 

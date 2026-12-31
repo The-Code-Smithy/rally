@@ -5,7 +5,7 @@ import { createPartyProxyGroupActor, splitPartyProxyGroupActor } from "../actors
 import { createGroupActor } from "./group-ui-actors.js";
 import { openSplitGroupDialog } from "./group-ui-dialogs.js";
 import { applyOptionalActorNumericOverride, distributeHPAcrossSplits, getActorFolderOptions, getCreateDialogStatConfig, getFolderIdFromInput, parseOptionalNumericInput, parseSplitCounts, suggestSplitCounts } from "./group-ui-data-utils.js";
-import { getDialogContentRoot, getNamedInput, isCheckboxChecked, openDialogCompat, renderActorGrouperTemplate } from "./group-ui-dialog-utils.js";
+import { getDialogContentRoot, getNamedInput, isCheckboxChecked, openDialogCompat, renderRallyTemplate } from "./group-ui-dialog-utils.js";
 import { t, tf } from "../core/text.js";
 
 export function injectTokenHudGroupAction(token, html)
@@ -14,13 +14,13 @@ export function injectTokenHudGroupAction(token, html)
     const root = getRootElement(html);
     if (!root) return;
 
-    const existingCreate = root.querySelector(".control-icon.mob-tokens-create-group");
+    const existingCreate = root.querySelector(".control-icon.rally-create-group");
     if (existingCreate) existingCreate.remove();
-    const existingSplit = root.querySelector(".control-icon.mob-tokens-split-group");
+    const existingSplit = root.querySelector(".control-icon.rally-split-group");
     if (existingSplit) existingSplit.remove();
-    const existingCreateParty = root.querySelector(".control-icon.mob-tokens-create-party-group");
+    const existingCreateParty = root.querySelector(".control-icon.rally-create-party-group");
     if (existingCreateParty) existingCreateParty.remove();
-    const existingSplitParty = root.querySelector(".control-icon.mob-tokens-split-party-group");
+    const existingSplitParty = root.querySelector(".control-icon.rally-split-party-group");
     if (existingSplitParty) existingSplitParty.remove();
 
     const host = root.querySelector(".col.right") ?? root.querySelector(".right") ?? root;
@@ -29,9 +29,9 @@ export function injectTokenHudGroupAction(token, html)
     if (selection)
     {
         const createButton = createTokenHudControlButton({
-            cssClass: "mob-tokens-create-group",
-            action: "mob-tokens-create-group",
-            title: t("MOBTOKENS.HudCreateGroupFromSelection"),
+            cssClass: "rally-create-group",
+            action: "rally-create-group",
+            title: t("RALLY.HudCreateGroupFromSelection"),
             iconClass: "fa-people-group",
             onClick: async (event) =>
             {
@@ -48,9 +48,9 @@ export function injectTokenHudGroupAction(token, html)
     if (partySelection)
     {
         const createPartyButton = createTokenHudControlButton({
-            cssClass: "mob-tokens-create-party-group",
-            action: "mob-tokens-create-party-group",
-            title: t("MOBTOKENS.HudCreatePartyGroupFromSelection"),
+            cssClass: "rally-create-party-group",
+            action: "rally-create-party-group",
+            title: t("RALLY.HudCreatePartyGroupFromSelection"),
             iconClass: "fa-users",
             onClick: async (event) =>
             {
@@ -67,9 +67,9 @@ export function injectTokenHudGroupAction(token, html)
     if (splitData)
     {
         const splitButton = createTokenHudControlButton({
-            cssClass: "mob-tokens-split-group",
-            action: "mob-tokens-split-group",
-            title: t("MOBTOKENS.HudSplitGroupFromToken"),
+            cssClass: "rally-split-group",
+            action: "rally-split-group",
+            title: t("RALLY.HudSplitGroupFromToken"),
             iconClass: "fa-code-branch",
             onClick: async (event) =>
             {
@@ -89,9 +89,9 @@ export function injectTokenHudGroupAction(token, html)
     if (partySplitData)
     {
         const splitPartyButton = createTokenHudControlButton({
-            cssClass: "mob-tokens-split-party-group",
-            action: "mob-tokens-split-party-group",
-            title: t("MOBTOKENS.HudSplitPartyGroupFromToken"),
+            cssClass: "rally-split-party-group",
+            action: "rally-split-party-group",
+            title: t("RALLY.HudSplitPartyGroupFromToken"),
             iconClass: "fa-user-group",
             onClick: async (event) =>
             {
@@ -156,7 +156,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
     const tokenCount = selectedTokens.length;
     if (tokenCount < 2)
     {
-        ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidTokenSelectionCount"));
+        ui.notifications?.warn(t("RALLY.Errors.InvalidTokenSelectionCount"));
         return null;
     }
 
@@ -167,8 +167,8 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
     const defaultGroupCount = 1;
     const folderOptions = getActorFolderOptions(defaultFolderId);
     const createStats = getCreateDialogStatConfig(sourceActor);
-    const createCountsHint = tf("MOBTOKENS.DialogCreateCountsHint", { total: defaultCreatureCount });
-    const content = await renderActorGrouperTemplate("dialog-create-group-from-tokens", {
+    const createCountsHint = tf("RALLY.DialogCreateCountsHint", { total: defaultCreatureCount });
+    const content = await renderRallyTemplate("dialog-create-group-from-tokens", {
         sourceActorName: sourceActor.name,
         defaultGroupName: defaultName,
         tokenCount,
@@ -185,12 +185,12 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
     });
 
     return openDialogCompat({
-        title: t("MOBTOKENS.HudCreateGroupFromSelection"),
+        title: t("RALLY.HudCreateGroupFromSelection"),
         content,
         buttons: {
             create: {
                 icon: "<i class=\"fas fa-check\"></i>",
-                label: t("MOBTOKENS.ButtonCreate"),
+                label: t("RALLY.ButtonCreate"),
                 callback: async (html) =>
                 {
                     const groupName = String(getInputValue(html, "groupName") ?? "").trim();
@@ -209,7 +209,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
 
                     if (!Number.isInteger(resultGroupCount) || resultGroupCount < 1 || resultGroupCount > creatureCount)
                     {
-                        ui.notifications?.error(t("MOBTOKENS.Errors.InvalidSplitGroupCount"));
+                        ui.notifications?.error(t("RALLY.Errors.InvalidSplitGroupCount"));
                         return;
                     }
 
@@ -219,19 +219,19 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
                         const parsedCounts = parseSplitCounts(groupCountsRaw);
                         if (!parsedCounts.every((value) => Number.isInteger(value) && value > 0))
                         {
-                            ui.notifications?.error(t("MOBTOKENS.Errors.InvalidSplitCountsFormat"));
+                            ui.notifications?.error(t("RALLY.Errors.InvalidSplitCountsFormat"));
                             return;
                         }
                         if (parsedCounts.length !== resultGroupCount)
                         {
-                            ui.notifications?.error(t("MOBTOKENS.Errors.InvalidSplitCountsLength"));
+                            ui.notifications?.error(t("RALLY.Errors.InvalidSplitCountsLength"));
                             return;
                         }
 
                         const requestedTotal = parsedCounts.reduce((sum, value) => sum + value, 0);
                         if (requestedTotal !== creatureCount)
                         {
-                            ui.notifications?.error(tf("MOBTOKENS.Errors.InvalidSplitCountsTotal", {
+                            ui.notifications?.error(tf("RALLY.Errors.InvalidSplitCountsTotal", {
                                 total: creatureCount
                             }));
                             return;
@@ -265,7 +265,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
 
                     if (createdActors.length === 0) return;
 
-                    ui.notifications?.info(tf("MOBTOKENS.Notifications.GroupsCreatedFromTokens", {
+                    ui.notifications?.info(tf("RALLY.Notifications.GroupsCreatedFromTokens", {
                         groups: createdActors.length,
                         count: selectedTokens.length
                     }));
@@ -276,7 +276,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
             },
             cancel: {
                 icon: "<i class=\"fas fa-times\"></i>",
-                label: t("MOBTOKENS.ButtonCancel")
+                label: t("RALLY.ButtonCancel")
             }
         },
         default: "create",
@@ -339,37 +339,37 @@ async function openCreatePartyGroupDialog(selectedTokens, referenceToken)
     const tokenCount = Array.isArray(selectedTokens) ? selectedTokens.length : 0;
     if (tokenCount < 2)
     {
-        ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidTokenSelectionCount"));
+        ui.notifications?.warn(t("RALLY.Errors.InvalidTokenSelectionCount"));
         return null;
     }
 
-    const defaultGroupName = tf("MOBTOKENS.DialogPartyGroupDefaultName", { count: tokenCount });
+    const defaultGroupName = tf("RALLY.DialogPartyGroupDefaultName", { count: tokenCount });
     const content = `
-        <form class="mob-tokens-dialog mob-tokens-token-dialog">
+        <form class="rally-dialog rally-token-dialog">
             <div class="form-group">
-                <label>${t("MOBTOKENS.DialogSelectedTokenCount")}</label>
+                <label>${t("RALLY.DialogSelectedTokenCount")}</label>
                 <input type="number" value="${tokenCount}" disabled>
             </div>
             <div class="form-group">
-                <label>${t("MOBTOKENS.DialogGroupName")}</label>
+                <label>${t("RALLY.DialogGroupName")}</label>
                 <input data-ag="create-party-group-name" type="text" name="groupName" value="${foundry.utils.escapeHTML(defaultGroupName)}" required>
             </div>
-            <div class="form-group mob-tokens-checkbox-group">
+            <div class="form-group rally-checkbox-group">
                 <label>
                     <input data-ag="create-party-replace-selected-tokens" type="checkbox" name="replaceSelectedTokens" checked>
-                    ${t("MOBTOKENS.DialogReplaceSelectedTokens")}
+                    ${t("RALLY.DialogReplaceSelectedTokens")}
                 </label>
             </div>
         </form>
     `;
 
     return openDialogCompat({
-        title: t("MOBTOKENS.HudCreatePartyGroupFromSelection"),
+        title: t("RALLY.HudCreatePartyGroupFromSelection"),
         content,
         buttons: {
             create: {
                 icon: "<i class=\"fas fa-check\"></i>",
-                label: t("MOBTOKENS.ButtonCreate"),
+                label: t("RALLY.ButtonCreate"),
                 callback: async (html) =>
                 {
                     const groupName = String(getInputValue(html, "groupName") ?? "").trim();
@@ -384,7 +384,7 @@ async function openCreatePartyGroupDialog(selectedTokens, referenceToken)
             },
             cancel: {
                 icon: "<i class=\"fas fa-times\"></i>",
-                label: t("MOBTOKENS.ButtonCancel")
+                label: t("RALLY.ButtonCancel")
             }
         },
         default: "create"
@@ -473,7 +473,7 @@ async function replaceSelectedTokensWithGroups(selectedTokens, groupActors, refe
     const scene = canvas?.scene;
     if (!scene)
     {
-        ui.notifications?.warn(t("MOBTOKENS.Errors.NoActiveScene"));
+        ui.notifications?.warn(t("RALLY.Errors.NoActiveScene"));
         return;
     }
 
@@ -481,7 +481,7 @@ async function replaceSelectedTokensWithGroups(selectedTokens, groupActors, refe
     const anchorDocument = anchorToken?.document ?? null;
     if (!anchorDocument)
     {
-        ui.notifications?.warn(t("MOBTOKENS.Errors.TokenNotFound"));
+        ui.notifications?.warn(t("RALLY.Errors.TokenNotFound"));
         return;
     }
 

@@ -1,12 +1,12 @@
-<section class="mob-tokens-panel">
-        <div class="mob-tokens-group-dropzone" data-ag-section="mob-dropzone">
+<section class="rally-panel">
+        <div class="rally-group-dropzone" data-ag-section="mob-dropzone">
                 <h3>Group Information</h3>
                 {{#if isGM}}
-                <div class="mob-tokens-group-drop-hint">Drag the source actor (or same-source group actor) here to add
+                <div class="rally-group-drop-hint">Drag the source actor (or same-source group actor) here to add
                         creatures.</div>
                 {{/if}}
         </div>
-        <div class="mob-tokens-grid">
+        <div class="rally-grid">
                 <div><strong>Original Actor</strong><span data-ag-field="sourceActorName">{{sourceActorName}}</span>
                 </div>
                 <div><strong>Original Count</strong><span data-ag-field="creatureCount">{{creatureCount}}</span></div>
@@ -17,8 +17,8 @@
                 <div>
                         <strong>Current HP</strong>
                         {{#if isGM}}
-                        <div class="mob-tokens-inline-edit">
-                                <input type="text" inputmode="decimal" class="mob-tokens-current-hp-input"
+                        <div class="rally-inline-edit">
+                                <input type="text" inputmode="decimal" class="rally-current-hp-input"
                                         data-ag-input="currentGroupHP" value="{{currentGroupHP}}" />
                         </div>
                         {{else}}
@@ -31,11 +31,11 @@
                 {{/if}}
         </div>
         {{#if isGM}}
-        <div class="mob-tokens-actions mob-tokens-actions--dual" data-ag-section="mob-actions">
+        <div class="rally-actions rally-actions--dual" data-ag-section="mob-actions">
                 {{#if showMorale}}
-                <button type="button" class="mob-tokens-reset-morale mob-tokens-button">Reset Morale Check</button>
+                <button type="button" class="rally-reset-morale rally-button">Reset Morale Check</button>
                 {{/if}}
-                <button type="button" class="mob-tokens-button" data-ag-action="remove-mob-creatures">Remove
+                <button type="button" class="rally-button" data-ag-action="remove-mob-creatures">Remove
                         Creatures</button>
         </div>
         {{/if}}

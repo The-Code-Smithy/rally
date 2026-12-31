@@ -15,7 +15,7 @@ const {
     setSplitIndividualsMode,
     setupGroupedTokensForHudTest,
     cleanupHudTestArtifacts
-} = require("./helpers/actor-grouper-test-utils");
+} = require("./helpers/rally-test-utils");
 
 test.describe("Actor Group module UI", () =>
 {
@@ -60,7 +60,7 @@ test.describe("Actor Group module UI", () =>
 
             await activePage.waitForFunction((sourceName) =>
             {
-                const flagsKey = "mob-tokens";
+                const flagsKey = "rally";
                 return game.actors.some((actor) =>
                     actor.flags?.[flagsKey]?.isGroupActor
                     && (actor.flags?.[flagsKey]?.sourceActorName || "") === sourceName
@@ -69,7 +69,7 @@ test.describe("Actor Group module UI", () =>
 
             const splitTargetId = await activePage.evaluate((sourceName) =>
             {
-                const flagsKey = "mob-tokens";
+                const flagsKey = "rally";
                 const actor = game.actors.find((candidate) =>
                     candidate.flags?.[flagsKey]?.isGroupActor
                     && (candidate.flags?.[flagsKey]?.sourceActorName || "") === sourceName
@@ -80,7 +80,7 @@ test.describe("Actor Group module UI", () =>
 
             const createdCount = await activePage.evaluate((actorId) =>
             {
-                const flagsKey = "mob-tokens";
+                const flagsKey = "rally";
                 const actor = game.actors.get(actorId);
                 return Number(actor?.flags?.[flagsKey]?.creatureCount || 0);
             }, splitTargetId);
@@ -99,7 +99,7 @@ test.describe("Actor Group module UI", () =>
 
             await activePage.waitForFunction(({ splitActorId, sourceName }) =>
             {
-                const flagsKey = "mob-tokens";
+                const flagsKey = "rally";
                 const splitActor = game.actors.get(splitActorId);
                 const splitRemaining = Number(splitActor?.flags?.[flagsKey]?.remainingCount || 0);
 
@@ -118,7 +118,7 @@ test.describe("Actor Group module UI", () =>
         {
             await activePage.evaluate(async ({ sourceName, sourceId }) =>
             {
-                const flagsKey = "mob-tokens";
+                const flagsKey = "rally";
                 const groupActors = game.actors.filter((actor) =>
                     actor.flags?.[flagsKey]?.isGroupActor
                     && (actor.flags?.[flagsKey]?.sourceActorName || "") === sourceName
@@ -172,7 +172,7 @@ test.describe("Actor Group module UI", () =>
 
             await activePage.waitForFunction(({ splitActorId, baseline, sourceName }) =>
             {
-                const flagsKey = "mob-tokens";
+                const flagsKey = "rally";
                 const splitActor = game.actors.get(splitActorId);
                 const splitRemaining = Number(splitActor?.flags?.[flagsKey]?.remainingCount || 0);
 
@@ -233,7 +233,7 @@ test.describe("Actor Group module UI", () =>
             {
                 const state = await activePage.evaluate(({ splitActorId, baseline, sourceName }) =>
                 {
-                    const flagsKey = "mob-tokens";
+                    const flagsKey = "rally";
                     const splitActor = game.actors.get(splitActorId);
                     const splitRemaining = Number(splitActor?.flags?.[flagsKey]?.remainingCount || 0);
 
@@ -277,11 +277,11 @@ test.describe("Actor Group module UI", () =>
 
             await activePage.waitForFunction(() =>
             {
-                const button = document.querySelector(".control-icon.mob-tokens-create-group");
+                const button = document.querySelector(".control-icon.rally-create-group");
                 return Boolean(button && button.offsetParent !== null);
             }, null, { timeout: 15000 });
 
-            const hudButton = activePage.locator(".control-icon.mob-tokens-create-group").first();
+            const hudButton = activePage.locator(".control-icon.rally-create-group").first();
             await expect(hudButton).toBeVisible();
         }
         finally
