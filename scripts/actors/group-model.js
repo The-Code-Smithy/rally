@@ -1,4 +1,4 @@
-import { FLAG_SCOPE, GROUP_MODE_MOB, GROUP_MODE_PARTY_PROXY, HP_PATH_CANDIDATES } from "../core/constants.js";
+import { FLAG_SCOPE, GROUP_MODE_MOB, GROUP_MODE_PARTY_PROXY, HP_PATH_CANDIDATES, MODULE_ID } from "../core/constants.js";
 import { getSystemAdapter } from "../systems/system-adapter.js";
 import { parseHitDice, resolveMoraleCheck } from "./morale-rules.js";
 
@@ -185,7 +185,26 @@ export function applyHPUpdate(target, hpPaths, current, max)
 export function getDefaultHPPerCreature(actor)
 {
     const hpState = getActorHPState(actor);
-    return Math.max(hpState.max || hpState.current || 1, 1);
+    return Math.max(hpState.max || hpState.current || getAverageRolledHP(actor), 1);
+}
+
+/** Average of the actor's HP formula, for monsters whose HP isn't rolled until a token is placed. */
+function getAverageRolledHP(actor)
+{
+    const formula = getSystemAdapter().getHPFormula(actor);
+    if (!formula) return 0;
+
+    try
+    {
+        const lowest = new Roll(formula).evaluateSync({ minimize: true }).total;
+        const highest = new Roll(formula).evaluateSync({ maximize: true }).total;
+        return Math.floor((lowest + highest) / 2) || 0;
+    }
+    catch (error)
+    {
+        console.warn(`${MODULE_ID} | Could not read HP formula "${formula}" for ${actor.name}`, error);
+        return 0;
+    }
 }
 
 export function getMoraleCheck(actor)

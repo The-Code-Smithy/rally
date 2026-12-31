@@ -1,41 +1,24 @@
 import { FLAG_SCOPE, GROUP_MODE_PARTY_PROXY } from "../core/constants.js";
-import { createWallAwareTokenDataForActors } from "../core/token-placement.js";
+import { getAnchorHeight } from "../core/token-placement.js";
 import { t, tf } from "../core/text.js";
-import { getGroupFlags, isGroupActor } from "./group-model.js";
+import { isGroupActor } from "./group-model.js";
+import { createPartyMember, getPartyMemberActor, getPartyMembers, placePartyMembers } from "./party-members.js";
 
-export function getPartyProxyMemberActors(groupActor)
+export async function setPartyMembers(groupActor, members)
 {
-    const flags = getGroupFlags(groupActor);
-    const memberTokens = Array.isArray(flags.memberTokens) ? flags.memberTokens : [];
-    return memberTokens
-        .map((member) => game.actors?.get(String(member?.actorId ?? "")))
-        .filter((actor) => actor instanceof Actor);
-}
-
-export async function setPartyProxyMemberActors(groupActor, memberActors)
-{
-    const resolvedMembers = (memberActors ?? [])
-        .filter((actor) => actor instanceof Actor && !isGroupActor(actor));
-    if (resolvedMembers.length < 1)
+    const memberActors = members.map((member) => getPartyMemberActor(member)).filter(Boolean);
+    if (memberActors.length < 1)
     {
         ui.notifications?.warn(t("RALLY.Errors.InvalidPartyActorSelectionCount"));
         return false;
     }
 
-    const sceneId = String(canvas?.scene?.id ?? "");
-    const updates = {
-        ownership: buildPartyProxyOwnership(resolvedMembers),
-        [`flags.${FLAG_SCOPE}.memberTokens`]: resolvedMembers.map((actor) => ({
-            actorId: actor.id,
-            actorName: actor.name,
-            tokenId: "",
-            sceneId
-        })),
-        [`flags.${FLAG_SCOPE}.creatureCount`]: resolvedMembers.length,
-        [`flags.${FLAG_SCOPE}.remainingCount`]: resolvedMembers.length
-    };
-
-    await groupActor.update(updates);
+    await groupActor.update({
+        ownership: buildPartyProxyOwnership(memberActors),
+        [`flags.${FLAG_SCOPE}.memberTokens`]: members,
+        [`flags.${FLAG_SCOPE}.creatureCount`]: members.length,
+        [`flags.${FLAG_SCOPE}.remainingCount`]: members.length
+    });
     return true;
 }
 
@@ -72,6 +55,8 @@ export async function createPartyProxyGroupActor(selectedTokens, {
             placeTokenOnScene: true,
             referenceToken,
             memberTokenEntries: tokenEntries,
+            // Tokens left on the scene keep their own state, so only save the ones being replaced.
+            saveTokens: Boolean(replaceSelectedTokens),
             notify: false
         }
     );
@@ -104,6 +89,7 @@ export async function createPartyProxyGroupFromActors(memberActors, {
     placeTokenOnScene = false,
     referenceToken = null,
     memberTokenEntries = null,
+    saveTokens = false,
     notify = true
 } = {})
 {
@@ -143,12 +129,11 @@ export async function createPartyProxyGroupFromActors(memberActors, {
         moraleRollTotal: null,
         moralePassed: null,
         isRouting: false,
-        memberTokens: actors.map((actor, index) => ({
-            actorId: actor.id,
-            actorName: actor.name,
-            tokenId: String(memberTokenEntries?.[index]?.tokenDocument?.id ?? ""),
-            sceneId: String(scene?.id ?? "")
-        }))
+        memberTokens: actors.map((actor, index) => createPartyMember(
+            actor,
+            memberTokenEntries?.[index]?.tokenDocument,
+            { saveToken: saveTokens }
+        ))
     };
 
     const createdActor = await Actor.create(actorData, { renderSheet: false });
@@ -169,7 +154,8 @@ export async function createPartyProxyGroupFromActors(memberActors, {
                 const anchorY = Number(anchorDocument?.y);
                 const proxyTokenDoc = await createdActor.getTokenDocument({
                     x: Number.isFinite(anchorX) ? anchorX : 0,
-                    y: Number.isFinite(anchorY) ? anchorY : 0
+                    y: Number.isFinite(anchorY) ? anchorY : 0,
+                    ...getAnchorHeight(anchorDocument)
                 });
                 const [token] = await scene.createEmbeddedDocuments("Token", [proxyTokenDoc.toObject()]);
                 createdToken = token ?? null;
@@ -409,9 +395,9 @@ export async function splitPartyProxyGroupActor(groupActor, referenceToken)
         return;
     }
 
-    const flags = getGroupFlags(groupActor);
-    const members = Array.isArray(flags.memberTokens) ? flags.memberTokens : [];
-    if (members.length < 1)
+    const members = getPartyMembers(groupActor);
+    const availableMembers = members.filter((member) => getPartyMemberActor(member));
+    if (availableMembers.length < 1)
     {
         ui.notifications?.warn(t("RALLY.Errors.PartyGroupMembersMissing"));
         return;
@@ -426,59 +412,24 @@ export async function splitPartyProxyGroupActor(groupActor, referenceToken)
         return;
     }
 
-    const memberActors = [];
-    let missingCount = 0;
-
-    for (let index = 0; index < members.length; index++)
+    // Place the members before removing the group, so a failure can't lose them.
+    const placedCount = await placePartyMembers(scene, availableMembers, anchorDocument);
+    if (placedCount < availableMembers.length)
     {
-        const member = members[index] ?? {};
-        const memberActor = game.actors?.get(String(member.actorId ?? ""));
-        if (!(memberActor instanceof Actor))
-        {
-            missingCount += 1;
-            continue;
-        }
-
-        memberActors.push(memberActor);
-    }
-
-    const [anchorMemberActor, ...remainingMemberActors] = memberActors;
-    if (!(anchorMemberActor instanceof Actor))
-    {
-        ui.notifications?.warn(t("RALLY.Errors.PartyGroupMembersMissing"));
+        ui.notifications?.error(t("RALLY.Errors.PartySplitIncomplete"));
         return;
     }
 
-    const anchorReplacementDoc = await anchorMemberActor.getTokenDocument({
-        x: Number(anchorDocument.x) || 0,
-        y: Number(anchorDocument.y) || 0
-    });
-    const anchorUpdate = anchorReplacementDoc.toObject();
-    delete anchorUpdate._id;
-
-    await anchorDocument.update(anchorUpdate);
-
-    const tokenData = await createWallAwareTokenDataForActors(remainingMemberActors, {
-        anchorDocument,
-        includeAnchorSlot: false
-    });
-
-    if ((tokenData.length + 1) < 1)
-    {
-        ui.notifications?.warn(t("RALLY.Errors.PartyGroupMembersMissing"));
-        return;
-    }
-
-    if (tokenData.length > 0)
-    {
-        await scene.createEmbeddedDocuments("Token", tokenData);
-    }
-
+    const groupTokenIds = scene.tokens.filter((token) => token.actorId === groupActor.id).map((token) => token.id);
+    await scene.deleteEmbeddedDocuments("Token", groupTokenIds);
     await groupActor.delete({ deleteAllTokens: false });
 
-    ui.notifications?.info(tf("RALLY.Notifications.PartyGroupSplit", {
-        count: tokenData.length + 1
-    }));
+    const missingCount = members.length - availableMembers.length;
+    if (missingCount > 0)
+    {
+        ui.notifications?.warn(tf("RALLY.Errors.PartyGroupMembersPartialMissing", { count: missingCount }));
+    }
+    ui.notifications?.info(tf("RALLY.Notifications.PartyGroupSplit", { count: placedCount }));
 }
 
 function buildPartyProxyOwnership(actors)

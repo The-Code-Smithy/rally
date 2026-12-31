@@ -193,6 +193,14 @@ function pickPositionForToken({
     return clamped;
 }
 
+/** The elevation and scene level that tokens placed next to the anchor should share. */
+export function getAnchorHeight(anchorDocument)
+{
+    const height = { elevation: Number(anchorDocument?.elevation) || 0 };
+    if (anchorDocument?.level) height.level = anchorDocument.level;
+    return height;
+}
+
 export async function createWallAwareTokenDataForActors(actors, {
     anchorDocument,
     includeAnchorSlot = false,
@@ -238,6 +246,7 @@ export async function createWallAwareTokenDataForActors(actors, {
         const tokenObject = tokenDoc.toObject();
         tokenObject.x = position.x;
         tokenObject.y = position.y;
+        Object.assign(tokenObject, getAnchorHeight(anchorDocument));
         tokenData.push(tokenObject);
     }
 

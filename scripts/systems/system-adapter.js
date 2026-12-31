@@ -25,7 +25,29 @@ const OSRIC_AC_PATHS = [
     ...AC_PATH_CANDIDATES
 ];
 
+const HP_FORMULA_PATHS = ["system.attributes.hp.formula", "system.hpCalculation"];
+
+function getStoredHPFormula(actor)
+{
+    for (const path of HP_FORMULA_PATHS)
+    {
+        const formula = String(foundry.utils.getProperty(actor, path) ?? "").trim();
+        if (formula) return formula;
+    }
+    return "";
+}
+
+/** Old-school monsters roll d8s for HP, so "4+1" Hit Dice means 4d8+1. */
+function getHitDiceHPFormula(actor)
+{
+    const stored = getStoredHPFormula(actor).replace(/\([^)]*\)/g, "").trim();
+    if (stored) return stored;
+    const [, dice, modifier] = String(actor?.system?.hitdice ?? "").match(/^(\d+)\s*([+-]\s*\d+)?/) ?? [];
+    return dice ? `${dice}d8${modifier ?? ""}` : "";
+}
+
 const OSRIC_RULES = {
+    getHPFormula: getHitDiceHPFormula,
     moraleEnabledByDefault: true,
     moralePathCandidates: [...OSRIC_MORALE_PATHS, ...MORALE_PATH_CANDIDATES],
     acPathCandidates: OSRIC_AC_PATHS,
@@ -39,6 +61,7 @@ const OSRIC_RULES = {
 const ADAPTERS = {
     generic: {
         id: "generic",
+        getHPFormula: getStoredHPFormula,
         moraleEnabledByDefault: true,
         moralePathCandidates: MORALE_PATH_CANDIDATES,
         acPathCandidates: AC_PATH_CANDIDATES,
@@ -49,6 +72,7 @@ const ADAPTERS = {
     },
     dnd5e: {
         id: "dnd5e",
+        getHPFormula: getStoredHPFormula,
         moraleEnabledByDefault: false,
         moralePathCandidates: MORALE_PATH_CANDIDATES,
         acPathCandidates: AC_PATH_CANDIDATES,

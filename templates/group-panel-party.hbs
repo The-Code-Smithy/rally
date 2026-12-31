@@ -17,14 +17,14 @@
             <img class="rally-party-member-portrait" src="{{img}}" alt="{{name}}" />
             <div class="rally-party-member-main">
                 <div class="rally-party-member-name">{{name}}</div>
-                <div class="rally-party-member-hpbar" aria-label="HP {{hpCurrent}}/{{hpMax}}">
+                <div class="rally-party-member-hpbar" aria-label="HP {{hpLabel}}">
                     <div class="rally-party-member-hpfill" style="width: {{hpPercent}}%;"></div>
                 </div>
-                <div class="rally-party-member-meta">HP {{hpCurrent}}/{{hpMax}} | AC {{ac}} | {{conditions}}</div>
+                <div class="rally-party-member-meta">HP {{hpLabel}} | AC {{ac}} | {{conditions}}</div>
             </div>
             {{#if @root.isGM}}
             <button type="button" class="rally-party-member-remove rally-button"
-                data-ag-action="remove-party-member" data-ag-actor-id="{{actorId}}">Remove</button>
+                data-ag-action="remove-party-member" data-ag-member-id="{{memberId}}">Remove</button>
             {{/if}}
         </div>
         {{/each}}

@@ -6,6 +6,11 @@
 - Existing Mob Tokens groups and settings are copied to Rally once per world, after Mob Tokens is disabled.
 - Fixed morale checks on OSRIC/ARS. Percentile scores were rolled on 2d6 and always passed, and blank scores almost always failed. Scores now roll the matching dice, and a blank score uses 50% + 5% per Hit Die.
 - Removed unused duplicate entry scripts.
+- Party groups now save each member's token. Splitting restores its HP, effects, items, name and initiative.
+- Party groups show each member's own HP, and the same monster can be added more than once.
+- Tokens placed by grouping or splitting share the group token's elevation and scene level.
+- New mobs default to the selected tokens' average HP, or to the average of the actor's HP formula, instead of 1 HP each.
+- Renamed the token buttons to make mobs and parties easier to tell apart.
 
 ## 0.7.4
 

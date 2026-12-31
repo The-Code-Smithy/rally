@@ -160,8 +160,10 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
         return null;
     }
 
-    const defaultHP = getDefaultHPPerCreature(sourceActor);
     const defaultCreatureCount = Math.max(Number(initialCreatureCount) || tokenCount, 1);
+    // Round up so the pool can hold everything the tokens have now.
+    const defaultHP = Math.ceil(getSelectedTokensHP(selectedTokens, "max") / defaultCreatureCount)
+        || getDefaultHPPerCreature(sourceActor);
     const defaultName = formatGroupName(sourceActor.name, defaultCreatureCount);
     const defaultFolderId = sourceActor.folder?.id ?? "";
     const defaultGroupCount = 1;
@@ -240,7 +242,7 @@ async function openCreateGroupFromTokensDialog(selectedTokens, sourceActor, refe
                         requestedCounts = parsedCounts;
                     }
 
-                    const pooledCurrentHP = getSelectedTokensCurrentHP(selectedTokens);
+                    const pooledCurrentHP = getSelectedTokensHP(selectedTokens, "current");
                     const allocatedCurrentHP = distributeHPAcrossSplits(pooledCurrentHP, requestedCounts, hpPerCreature);
 
                     const createdActors = [];
@@ -453,7 +455,7 @@ function getSelectedPartyTokenGroupingData(token)
     };
 }
 
-function getSelectedTokensCurrentHP(selectedTokens)
+function getSelectedTokensHP(selectedTokens, key)
 {
     return selectedTokens.reduce((sum, token) =>
     {
@@ -463,8 +465,8 @@ function getSelectedTokensCurrentHP(selectedTokens)
         const hpPaths = getHitPointPaths(actor.system ?? {});
         if (!hpPaths) return sum;
 
-        const currentHP = Number(foundry.utils.getProperty(actor, hpPaths.current)) || 0;
-        return sum + Math.max(currentHP, 0);
+        const hp = Number(foundry.utils.getProperty(actor, hpPaths[key])) || 0;
+        return sum + Math.max(hp, 0);
     }, 0);
 }
 
