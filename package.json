@@ -1,7 +1,7 @@
 {
     "name": "rally-tests",
     "private": true,
-    "version": "0.7.4",
+    "version": "0.8.0",
     "description": "Playwright UI regression tests for the Rally Foundry module",
     "scripts": {
         "test:ui": "set PLAYWRIGHT_HEADLESS=true&& playwright test",

@@ -1,52 +1,39 @@
-name: Release Creation
+name: Release
 
+# Pushes to main that change the module publish a new release.
+# Pushes to qa build the same package as a check, without publishing it.
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main, qa]
+    paths:
+      - module.json
+      - scripts/**
+      - styles/**
+      - templates/**
+      - .github/workflows/release.yml
+      - .github/scripts/**
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing GitHub release tag to package and update
-        required: true
-        type: string
 
 permissions:
   contents: write
 
-env:
-  RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The next version number is worked out from the existing tags.
+          fetch-depth: 0
 
-      - name: Extract tag version number
-        id: get_version
-        shell: bash
-        run: echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Substitute release manifest fields
-        env:
-          VERSION: ${{ steps.get_version.outputs.version }}
-          REPOSITORY_URL: https://github.com/${{ github.repository }}
-          MANIFEST_URL: https://github.com/${{ github.repository }}/releases/latest/download/module.json
-          DOWNLOAD_URL: https://github.com/${{ github.repository }}/releases/download/${{ env.RELEASE_TAG }}/module.zip
-        shell: bash
-        run: |
-          jq \
-            --arg version "$VERSION" \
-            --arg url "$REPOSITORY_URL" \
-            --arg manifest "$MANIFEST_URL" \
-            --arg download "$DOWNLOAD_URL" \
-            '.version = $version
-              | .url = $url
-              | .manifest = $manifest
-              | .download = $download' \
-            module.json > module.release.json
-          mv module.release.json module.json
+      - name: Choose version and update manifest
+        id: prepare
+        run: node .github/scripts/prepare-release.mjs
 
       - name: Create module archive
         run: |
@@ -63,23 +50,33 @@ jobs:
       - name: Verify release files
         shell: bash
         env:
-          VERSION: ${{ steps.get_version.outputs.version }}
+          VERSION: ${{ steps.prepare.outputs.version }}
         run: |
-          test "$(jq -r '.version' module.json)" = "$VERSION"
-          unzip -Z1 module.zip | grep -Fxq "module.json"
-          test "$(unzip -Z1 module.zip | grep -c '^module.json$')" = "1"
           unzip -p module.zip module.json | jq -e --arg version "$VERSION" '.version == $version' > /dev/null
 
           # Validate all manifest-referenced files are present in the archive.
+          unzip -Z1 module.zip > archive-files.txt
+          jq -r '.esmodules[]?, .styles[]?, .languages[]?.path' module.json > manifest-files.txt
           while IFS= read -r path; do
-            unzip -Z1 module.zip | grep -Fxq "$path"
-          done < <(jq -r '.esmodules[]?, .styles[]?, .languages[]?.path' module.json)
+            grep -Fxq "$path" archive-files.txt || { echo "::error::Missing from module.zip: $path"; exit 1; }
+          done < manifest-files.txt
 
-      - name: Upload release files
+      - name: Publish release
+        if: github.ref == 'refs/heads/main' && steps.prepare.outputs.already_released == 'false'
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.prepare.outputs.version }}
+          HAS_NOTES: ${{ steps.prepare.outputs.has_notes }}
         run: |
-          gh release upload "$RELEASE_TAG" \
-            ./module.json \
-            ./module.zip \
-            --clobber
+          if [ "$HAS_NOTES" = "true" ]; then
+            notes=(--notes-file release-notes.md)
+          else
+            notes=(--generate-notes)
+          fi
+
+          gh release create "$VERSION" ./module.json ./module.zip \
+            --target "$GITHUB_SHA" \
+            --title "Rally $VERSION" \
+            --latest \
+            "${notes[@]}"

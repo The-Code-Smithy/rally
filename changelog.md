@@ -1,6 +1,6 @@
 # Rally — Changelog
 
-## Unreleased
+## 0.8.0
 
 - The module is now called Rally, with the module ID `rally`.
 - Fixed morale checks on OSRIC/ARS. Percentile scores were rolled on 2d6 and always passed, and blank scores almost always failed. Scores now roll the matching dice, and a blank score uses 50% + 5% per Hit Die.

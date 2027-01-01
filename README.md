@@ -1,7 +1,5 @@
 # Rally
 
-Version: 0.7.4
-
 Rally is a Foundry VTT v14 module that lets a GM represent multiple identical creatures as a single token on the canvas. It is aimed at large encounter management where token count, combat overhead, and scene clutter would otherwise slow play down.
 
 ## Highlights
@@ -28,7 +26,7 @@ Rally is a Foundry VTT v14 module that lets a GM represent multiple identical cr
 
 ## Installation
 
-1. Copy this module into your Foundry `Data/modules` directory.
+1. In Foundry's setup screen, open **Add-on Modules**, click **Install Module** and paste this Manifest URL: `https://github.com/The-Code-Smithy/rally/releases/latest/download/module.json`
 2. Enable **Rally** in your world.
 3. Make sure the GM account has permission to create actors.
 
@@ -80,6 +78,15 @@ Tracked values:
 - `isGroupActor`
 
 ## Recent Version Updates
+
+See `changelog.md` for the full list.
+
+### v0.8.0
+
+- The module is now called Rally.
+- Mobs remember each creature's HP, including rolled HP.
+- Unnamed mobs get a letter, and groups are kept tidy in a **Rally Groups** folder.
+- Party groups save and restore each member's token.
 
 ### v0.7.4
 
