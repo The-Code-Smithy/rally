@@ -33,3 +33,11 @@ To keep this module maintainable as more game systems are supported, system bran
 - System-specific changes are implemented via adapter capability.
 - Generic adapter behavior remains sensible fallback.
 - New adapter fields/methods are used by feature code without additional system conditionals.
+
+## Releases
+
+Merging to `main` publishes a release automatically when the module itself changed (`module.json`, `scripts`, `styles`, `templates`) or the release automation did. Pushing to `qa` builds and checks the package without publishing it.
+
+- Every release gets its own number: 0.8.0 is followed by 0.8.1, 0.8.2 and so on, without editing anything.
+- For a bigger step, set `version` in `module.json` to a higher number, such as 0.9.0.
+- Release notes come from the `changelog.md` section whose heading is that version number. Without one, GitHub writes them from the commits.

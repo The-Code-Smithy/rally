@@ -19,7 +19,6 @@ import { ensureUniqueGroupActorToken } from "./actors/group-token-isolation.js";
 import { getGroupFolder, isRallyActor } from "./actors/group-library.js";
 import { openCleanupDialog } from "./ui/group-ui-cleanup.js";
 import { getSystemAdapter } from "./systems/system-adapter.js";
-import { migrateFromMobTokens } from "./core/migration.js";
 import { t } from "./core/text.js";
 
 Hooks.once("init", () =>
@@ -62,23 +61,13 @@ Hooks.once("init", () =>
         type: Boolean,
         default: false
     });
-
-    game.settings.register(MODULE_ID, "legacyMigrated", {
-        name: "Rally Migrated From Mob Tokens",
-        hint: "Tracks whether data from the former Mob Tokens module has been copied over.",
-        scope: "world",
-        config: false,
-        type: Boolean,
-        default: false
-    });
 });
 
 Hooks.once("ready", async () =>
 {
-    // One GM client handles world setup, so two GMs can't run the migration at once.
+    // One GM client handles world setup, so two GMs can't run it at once.
     if (!isActiveGM()) return;
 
-    await migrateFromMobTokens();
     await ensureMoraleSettingInitialized();
     await labelExistingMobs();
 

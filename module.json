@@ -2,7 +2,7 @@
     "id": "rally",
     "title": "Rally: Group Tokens & Mobs",
     "description": "Rally your party. Rally the horde. Combine identical creatures into a single token with pooled HP, split mobs mid-encounter, track survivors and morale automatically, and move a party as one token.",
-    "version": "0.7.4",
+    "version": "0.8.0",
     "authors": [
         {
             "name": "The Code Smithy"
