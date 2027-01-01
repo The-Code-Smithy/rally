@@ -314,6 +314,7 @@ async function setupPartyTokensForProxyTest(page)
 
         let scene = null;
         let createdSceneId = null;
+        const previousSceneId = game.scenes?.active?.id ?? null;
         const tempScene = await Scene.create({
             name: `Rally Party Proxy Test ${stamp}`,
             navigation: false,
@@ -366,7 +367,8 @@ async function setupPartyTokensForProxyTest(page)
         return {
             memberActorIds: members.map((actor) => actor.id),
             memberTokenIds: createdTokens.map((token) => token.id),
-            createdSceneId
+            createdSceneId,
+            previousSceneId
         };
     });
 }
@@ -376,7 +378,7 @@ async function cleanupPartyProxyTestArtifacts(page, payload)
     if (!payload) return;
     if (page?.isClosed?.()) return;
 
-    await page.evaluate(async ({ memberActorIds, memberTokenIds, createdSceneId }) =>
+    await page.evaluate(async ({ memberActorIds, memberTokenIds, createdSceneId, previousSceneId }) =>
     {
         const flagsKey = "rally";
         const memberSet = new Set((memberActorIds || []).filter(Boolean));
@@ -418,6 +420,9 @@ async function cleanupPartyProxyTestArtifacts(page, payload)
             const actor = game.actors?.get(actorId);
             if (actor) await actor.delete();
         }
+
+        // Later tests need an active scene.
+        await game.scenes?.get(previousSceneId)?.activate();
 
         if (createdSceneId)
         {

@@ -13,6 +13,8 @@ const {
     openActorContextActionById,
     waitForNewGroupActorId,
     setSplitIndividualsMode,
+    waitForCondition,
+    waitForWorldAndCanvasReady,
     setupGroupedTokensForHudTest,
     cleanupHudTestArtifacts
 } = require("./helpers/rally-test-utils");
@@ -269,6 +271,7 @@ test.describe("Actor Group module UI", () =>
     {
         const activePage = await loginToFoundry(page);
         await dismissQuickStartPromptIfPresent(activePage);
+        await waitForWorldAndCanvasReady(activePage);
 
         let artifacts = null;
         try
