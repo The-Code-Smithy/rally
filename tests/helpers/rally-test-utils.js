@@ -4,7 +4,7 @@ async function getGroupNameCounts(page, baseName)
 {
     return page.evaluate((sourceName) =>
     {
-        const flagsKey = "mob-tokens";
+        const flagsKey = "rally";
         return game.actors
             .filter((actor) =>
             {
@@ -87,7 +87,7 @@ async function waitForNewGroupActorId(page, sourceName, baselineIds, creatureCou
     const handle = await page.waitForFunction(({ baseName, previousIds, count }) =>
     {
         const previous = new Set(previousIds || []);
-        const flagsKey = "mob-tokens";
+        const flagsKey = "rally";
 
         const match = game.actors.find((actor) =>
         {
@@ -150,7 +150,7 @@ async function setupGroupedTokensForHudTest(page, baseActorName)
 {
     return page.evaluate(async (sourceName) =>
     {
-        const flagsKey = "mob-tokens";
+        const flagsKey = "rally";
         const normalize = (value) => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
         let sourceActor = game.actors.find((actor) => normalize(actor.name) === normalize(sourceName));
@@ -200,7 +200,7 @@ async function setupGroupedTokensForHudTest(page, baseActorName)
         if (!scene)
         {
             const tempScene = await Scene.create({
-                name: `Mob Tokens HUD Test ${Date.now()}`,
+                name: `Rally HUD Test ${Date.now()}`,
                 navigation: false,
                 active: true
             });
@@ -315,7 +315,7 @@ async function setupPartyTokensForProxyTest(page)
         let scene = null;
         let createdSceneId = null;
         const tempScene = await Scene.create({
-            name: `Mob Tokens Party Proxy Test ${stamp}`,
+            name: `Rally Party Proxy Test ${stamp}`,
             navigation: false,
             active: true
         });
@@ -378,7 +378,7 @@ async function cleanupPartyProxyTestArtifacts(page, payload)
 
     await page.evaluate(async ({ memberActorIds, memberTokenIds, createdSceneId }) =>
     {
-        const flagsKey = "mob-tokens";
+        const flagsKey = "rally";
         const memberSet = new Set((memberActorIds || []).filter(Boolean));
         const proxies = game.actors.filter((actor) =>
         {
@@ -504,7 +504,7 @@ async function createPartyPanelFixture(page, { memberCount = 2, reserveCount = 1
         const memberCount = Math.max(Number(requestedMemberCount) || 0, 2);
         const reserveCount = Math.max(Number(requestedReserveCount) || 0, 0);
         const actorType = game.system?.documentTypes?.Actor?.[0] ?? "character";
-        const flagsKey = "mob-tokens";
+        const flagsKey = "rally";
         const stamp = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 
         const createActor = async (name) => Actor.create({ name, type: actorType }, { renderSheet: false });

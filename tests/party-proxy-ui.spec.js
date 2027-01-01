@@ -15,7 +15,7 @@ const {
     getOpenActorSheetActorIds,
     cleanupActorsAndFolders,
     clickHudControl
-} = require("./helpers/actor-grouper-test-utils");
+} = require("./helpers/rally-test-utils");
 
 test.describe("Party Proxy group UI flow", () =>
 {
@@ -32,11 +32,11 @@ test.describe("Party Proxy group UI flow", () =>
 
             await activePage.waitForFunction(() =>
             {
-                const button = document.querySelector(".control-icon.mob-tokens-create-party-group");
+                const button = document.querySelector(".control-icon.rally-create-party-group");
                 return Boolean(button && button.offsetParent !== null);
             }, null, { timeout: 60000 });
 
-            await clickHudControl(activePage, ".control-icon.mob-tokens-create-party-group");
+            await clickHudControl(activePage, ".control-icon.rally-create-party-group");
 
             const createDialog = activePage
                 .locator("dialog, .window-app.dialog")
@@ -51,7 +51,7 @@ test.describe("Party Proxy group UI flow", () =>
 
             const created = await activePage.waitForFunction((payload) =>
             {
-                const flagsKey = "mob-tokens";
+                const flagsKey = "rally";
                 const memberSet = new Set(payload.memberActorIds || []);
                 const actor = game.actors.find((candidate) =>
                 {
@@ -110,11 +110,11 @@ test.describe("Party Proxy group UI flow", () =>
 
             await activePage.waitForFunction(() =>
             {
-                const button = document.querySelector(".control-icon.mob-tokens-split-party-group");
+                const button = document.querySelector(".control-icon.rally-split-party-group");
                 return Boolean(button && button.offsetParent !== null);
             }, null, { timeout: 60000 });
 
-            await clickHudControl(activePage, ".control-icon.mob-tokens-split-party-group");
+            await clickHudControl(activePage, ".control-icon.rally-split-party-group");
 
             await activePage.waitForFunction((payload) =>
             {
@@ -187,7 +187,7 @@ test.describe("Party Proxy group UI flow", () =>
                 Hooks.call("getDocumentDirectoryFolderContext", null, options);
                 Hooks.call("getFolderContextOptions", { collection: game.actors, documentName: "Actor" }, options);
 
-                const label = game.i18n.localize("MOBTOKENS.ContextCreatePartyGroupFromFolder");
+                const label = game.i18n.localize("RALLY.ContextCreatePartyGroupFromFolder");
                 const option = options.find((entry) => entry?.label === label || entry?.name === label);
                 if (!option) return { opened: false, reason: "missing-option" };
 
@@ -244,14 +244,14 @@ test.describe("Party Proxy group UI flow", () =>
             expect(openedSheet?.actorId).toBeTruthy();
 
             await activePage.waitForFunction(() =>
-                Boolean(document.querySelector(".mob-tokens-party-panel"))
+                Boolean(document.querySelector(".rally-party-panel"))
                 , null, { timeout: 30000 });
 
             const beforeOpenActorSheetIds = await getOpenActorSheetActorIds(activePage);
 
             await activePage.evaluate((actorIdToDrop) =>
             {
-                const panel = document.querySelector(".mob-tokens-party-panel");
+                const panel = document.querySelector(".rally-party-panel");
                 const dropZone = panel?.querySelector("[data-ag-section='party-members']")
                     ?? panel?.querySelector("[data-ag-section='party-dropzone']");
                 if (!dropZone) return;
@@ -271,8 +271,8 @@ test.describe("Party Proxy group UI flow", () =>
             await activePage.waitForFunction(({ proxyActorId, addedActorId }) =>
             {
                 const actor = game.actors?.get(proxyActorId);
-                const members = Array.isArray(actor?.flags?.["mob-tokens"]?.memberTokens)
-                    ? actor.flags["mob-tokens"].memberTokens
+                const members = Array.isArray(actor?.flags?.["rally"]?.memberTokens)
+                    ? actor.flags["rally"].memberTokens
                     : [];
                 return members.some((member) => String(member?.actorId ?? "") === String(addedActorId));
             }, {
@@ -315,7 +315,7 @@ test.describe("Party Proxy group UI flow", () =>
             expect(openedSheet?.actorId).toBeTruthy();
 
             await activePage.waitForFunction(() =>
-                Boolean(document.querySelector(".mob-tokens-party-panel"))
+                Boolean(document.querySelector(".rally-party-panel"))
                 , null, { timeout: 30000 });
 
             const beforeOpenActorSheetIds = await getOpenActorSheetActorIds(activePage);
@@ -330,8 +330,8 @@ test.describe("Party Proxy group UI flow", () =>
             await activePage.waitForFunction(({ proxyActorId, removedId }) =>
             {
                 const actor = game.actors?.get(proxyActorId);
-                const members = Array.isArray(actor?.flags?.["mob-tokens"]?.memberTokens)
-                    ? actor.flags["mob-tokens"].memberTokens
+                const members = Array.isArray(actor?.flags?.["rally"]?.memberTokens)
+                    ? actor.flags["rally"].memberTokens
                     : [];
                 return members.every((member) => String(member?.actorId ?? "") !== String(removedId));
             }, {
@@ -346,13 +346,13 @@ test.describe("Party Proxy group UI flow", () =>
             const layoutState = await activePage.evaluate(() =>
             {
                 const host = Array.from(document.querySelectorAll(".window-app, .application"))
-                    .find((entry) => entry.querySelector(".mob-tokens-party-panel"))
+                    .find((entry) => entry.querySelector(".rally-party-panel"))
                     ?? document.querySelector(".window-app, .application");
                 if (!host) return null;
                 return {
-                    hasPartyLayoutClass: host.classList.contains("mob-tokens-party-sheet-layout"),
-                    partyPanelCount: host.querySelectorAll(".mob-tokens-party-panel").length,
-                    genericPanelCount: host.querySelectorAll(".mob-tokens-panel").length
+                    hasPartyLayoutClass: host.classList.contains("rally-party-sheet-layout"),
+                    partyPanelCount: host.querySelectorAll(".rally-party-panel").length,
+                    genericPanelCount: host.querySelectorAll(".rally-panel").length
                 };
             });
 
@@ -405,7 +405,7 @@ test.describe("Party Proxy group UI flow", () =>
                 const actor = game.actors?.get(actorId);
                 if (!(actor instanceof Actor)) return false;
 
-                const api = game.modules?.get("mob-tokens")?.api;
+                const api = game.modules?.get("rally")?.api;
                 if (typeof api?.openCreatePartyGroupFromActorsDialog === "function")
                 {
                     await api.openCreatePartyGroupFromActorsDialog(actor);
@@ -414,7 +414,7 @@ test.describe("Party Proxy group UI flow", () =>
 
                 const options = [];
                 Hooks.call("getActorContextOptions", null, options);
-                const label = game.i18n.localize("MOBTOKENS.ContextCreatePartyGroup");
+                const label = game.i18n.localize("RALLY.ContextCreatePartyGroup");
                 const option = options.find((entry) => entry?.label === label || entry?.name === label);
                 if (!option || typeof option.onClick !== "function") return false;
 
@@ -452,7 +452,7 @@ test.describe("Party Proxy group UI flow", () =>
 
             const handle = await activePage.waitForFunction((memberIds) =>
             {
-                const flagsKey = "mob-tokens";
+                const flagsKey = "rally";
                 const memberSet = new Set(memberIds || []);
 
                 const match = game.actors.find((actor) =>

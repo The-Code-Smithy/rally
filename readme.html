@@ -3,19 +3,19 @@
 
 <head>
   <meta charset="utf-8">
-  <title>Mob Tokens</title>
+  <title>Rally</title>
 </head>
 
 <body>
-  <h1>Mob Tokens</h1>
+  <h1>Rally</h1>
   <p><strong>Version:</strong> 0.7.4</p>
-  <p>Mob Tokens is a Foundry VTT v14 module that lets a GM represent multiple identical creatures as a single token on
+  <p>Rally is a Foundry VTT v14 module that lets a GM represent multiple identical creatures as a single token on
     the canvas. It is aimed at large encounter management where token count, combat overhead, and scene clutter would
     otherwise slow play down.</p>
 
   <h2>Highlights</h2>
   <ul>
-    <li>Create a Mob Token from any existing actor in the Actor Directory.</li>
+    <li>Create a mob token from any existing actor in the Actor Directory.</li>
     <li>Create movement-only Party Proxy groups from selected player actors.</li>
     <li>Create Party Proxy groups from an Actor Directory searchable picker.</li>
     <li>Add creatures to mob groups directly from the group sheet via drag and drop.</li>
@@ -42,9 +42,14 @@
   <h2>Installation</h2>
   <ol>
     <li>Copy this module into your Foundry Data/modules directory.</li>
-    <li>Enable <strong>Mob Tokens</strong> in your world.</li>
+    <li>Enable <strong>Rally</strong> in your world.</li>
     <li>Make sure the GM account has permission to create actors.</li>
   </ol>
+
+  <h2>Upgrading From Mob Tokens</h2>
+  <p>Rally is the new name for Mob Tokens. Back up your world, install Rally, disable Mob Tokens, enable Rally, then
+    load the world as a GM. Groups, their tokens and your settings are copied over once. Group actors stored in
+    compendiums are not converted.</p>
 
   <h2>Usage</h2>
   <ol>
@@ -52,12 +57,29 @@
     <li>Right-click a base actor.</li>
     <li>Choose <strong>Create Group</strong>.</li>
     <li>Enter the creature count.</li>
-    <li>Confirm or adjust the HP per creature value.</li>
+    <li>Enter the HP per creature, or leave it blank to roll it for each one.</li>
     <li>Click <strong>Create</strong>.</li>
   </ol>
   <p>The module creates a new actor named like <code>Giant Rat x10</code>. When that actor takes damage through its
-    normal HP field, the remaining count is recalculated with <code>floor(currentHP / hpPerCreature)</code>. At 0 HP,
+    normal HP field, the damage uses up one creature at a time and the remaining count follows. At 0 HP,
     the remaining count becomes 0 and linked combatants are marked defeated.</p>
+
+  <p>Each creature keeps its own HP inside the mob, so splitting gives every creature back its own roll and wounds.
+    HP starts out rolled in systems that roll it for each token: ARS, and D&amp;D 5e when its "Hit Points" NPC setting
+    is on. Elsewhere it starts as a fixed number. Selected tokens with different HP keep their own values in any
+    system.</p>
+
+  <h3>Keeping The Sidebar Tidy</h3>
+  <ul>
+    <li>Mobs you don't name get a letter, such as <code>Ogre A x5</code>. The badge on the token shows the same letter.</li>
+    <li>New groups go in a <strong>Rally Groups</strong> folder. You can rename or move it, or pick another folder when
+      creating a mob.</li>
+    <li>Splitting a mob into single creatures places ordinary tokens of the original monster, so nothing is added to the
+      sidebar.</li>
+    <li>Deleting a group's token keeps its actor, so you can drag it out again later.</li>
+    <li>Right-click a group or the group folder and choose <strong>Clean Up Unused Groups</strong> to delete groups with
+      no token on any scene.</li>
+  </ul>
 
   <h3>Party Proxy Groups</h3>
   <ol>
@@ -70,14 +92,16 @@
     and can be split back into their original member actors.</p>
 
   <h2>Stored Data</h2>
-  <p>Mob token actors store their metadata in actor flags under <code>flags.mob-tokens</code>.</p>
+  <p>Mob token actors store their metadata in actor flags under <code>flags.rally</code>.</p>
   <p>Tracked values:</p>
   <ul>
     <li><code>sourceActorId</code></li>
     <li><code>sourceActorName</code></li>
     <li><code>creatureCount</code></li>
     <li><code>remainingCount</code></li>
-    <li><code>hpPerCreature</code></li>
+    <li><code>hpPerCreature</code> (the average when HP is rolled)</li>
+    <li><code>hpRolled</code></li>
+    <li><code>creatures</code> (each creature's current and maximum HP)</li>
     <li><code>maxGroupHP</code></li>
     <li><code>currentGroupHP</code></li>
     <li><code>isGroupActor</code></li>
@@ -125,7 +149,7 @@
     <li>Mob token creation from any actor in the directory</li>
     <li>Mob creation from selected tokens with multi-result counts</li>
     <li>Mob splitting with explicit subgroup counts</li>
-    <li>Mob splitting into individual actors</li>
+    <li>Mob splitting into individual creatures</li>
     <li>Pooled HP tracking</li>
     <li>Remaining member calculation</li>
     <li>Token and actor name updates</li>
@@ -152,7 +176,7 @@
 
   <h2>Notes</h2>
   <ul>
-    <li>For best results, place linked tokens from the generated Mob Token actor.</li>
+    <li>For best results, place linked tokens from the generated mob token actor.</li>
     <li>The module updates the actor name to match the current remaining count so the combat tracker and linked tokens
       stay aligned.</li>
     <li>Party Proxy groups are intentionally movement-only and do not apply mob HP pooling behavior.</li>
@@ -175,7 +199,7 @@
     <li>Open Create Group from Actor Directory context menu.</li>
     <li>Create a group and split it 4,3.</li>
     <li>Split using explicit counts and verify resulting actors.</li>
-    <li>Split into individual actors.</li>
+    <li>Split into individual creatures.</li>
     <li>Verify regroup HUD button appears for selected mob token actors.</li>
     <li>Create Party Proxy groups from Actor Directory with searchable actor picker.</li>
     <li>Verify Actor Folder context action visibility rules for Party Group creation.</li>

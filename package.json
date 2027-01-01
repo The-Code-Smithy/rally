@@ -1,8 +1,8 @@
 {
-    "name": "mob-tokens-tests",
+    "name": "rally-tests",
     "private": true,
     "version": "0.7.4",
-    "description": "Playwright UI regression tests for the Mob Tokens Foundry module",
+    "description": "Playwright UI regression tests for the Rally Foundry module",
     "scripts": {
         "test:ui": "set PLAYWRIGHT_HEADLESS=true&& playwright test",
         "test:ui:headed": "set PLAYWRIGHT_HEADLESS=false&& playwright test --headed",

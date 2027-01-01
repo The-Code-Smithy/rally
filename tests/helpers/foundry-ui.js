@@ -400,7 +400,7 @@ async function waitForActorEntryByName(page, actorName)
 async function getGroupActorCount(page)
 {
     return evaluateOrFallback(page, () =>
-        game.actors.filter((actor) => Boolean(actor.flags?.["mob-tokens"]?.isGroupActor)).length
+        game.actors.filter((actor) => Boolean(actor.flags?.["rally"]?.isGroupActor)).length
         , null, 0);
 }
 
@@ -408,7 +408,7 @@ async function getGroupActorIdsForSource(page, sourceActorName)
 {
     return evaluateOrFallback(page, (baseName) =>
     {
-        const flagsKey = "mob-tokens";
+        const flagsKey = "rally";
         return game.actors
             .filter((actor) =>
             {

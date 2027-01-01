@@ -1,19 +1,21 @@
 import { FLAG_SCOPE } from "../core/constants.js";
 import { clampNumber, getInputValue, getRootElement } from "../core/helpers.js";
-import { getGroupFlags, getHitPointPaths, isGroupActor, isPartyProxyGroupActor } from "../actors/group-model.js";
+import { getGroupFlags, getHitPointPaths, getMobDisplayName, getSourceActorId, isGroupActor, isPartyProxyGroupActor } from "../actors/group-model.js";
+import { buildCreatures, formatHPPerCreature, getActorCreatures, getCreatureFlags, getLivingCreatures, getMobCreatures } from "../actors/mob-hp.js";
 import { formatMoraleStatus, resetMoraleFlags } from "../actors/morale.js";
-import { getPartyProxyMemberActors, setPartyProxyMemberActors } from "../actors/pc-group.js";
+import { canJoinParty, createPartyMember, getPartyMemberActor, getPartyMemberEffects, getPartyMembers, getPartyMemberValue } from "../actors/party-members.js";
+import { setPartyMembers } from "../actors/pc-group.js";
 import { getSystemAdapter } from "../systems/system-adapter.js";
 import { t, tf } from "../core/text.js";
 import { resolveFirstNumericPath } from "./group-ui-data-utils.js";
-import { openDialogCompat, renderActorGrouperTemplate } from "./group-ui-dialog-utils.js";
+import { openDialogCompat, renderRallyTemplate } from "./group-ui-dialog-utils.js";
 
 export async function injectGroupPanel(actor, html)
 {
     const root = getRootElement(html);
     if (!root) return;
     const isPartyProxy = isPartyProxyGroupActor(actor);
-    if (!isPartyProxy && root.querySelector(".mob-tokens-panel"))
+    if (!isPartyProxy && root.querySelector(".rally-panel"))
     {
         refreshGroupPanel(actor, root);
         return;
@@ -22,12 +24,12 @@ export async function injectGroupPanel(actor, html)
     const flags = getGroupFlags(actor);
     const showMorale = shouldDisplayMoraleUI();
     const panel = isPartyProxy
-        ? await renderActorGrouperTemplate("group-panel-party", buildPartyPanelData(actor))
-        : await renderActorGrouperTemplate("group-panel", {
+        ? await renderRallyTemplate("group-panel-party", buildPartyPanelData(actor))
+        : await renderRallyTemplate("group-panel", {
             sourceActorName: flags.sourceActorName ?? "-",
             creatureCount: Number(flags.creatureCount) || 0,
             remainingCount: Number(flags.remainingCount) || 0,
-            hpPerCreature: Number(flags.hpPerCreature) || 0,
+            hpPerCreature: formatHPPerCreature(flags),
             maxGroupHP: Number(flags.maxGroupHP) || 0,
             currentGroupHP: Number(flags.currentGroupHP) || 0,
             moraleStatus: formatMoraleStatus(flags),
@@ -46,25 +48,30 @@ export async function injectGroupPanel(actor, html)
 
     if (isPartyProxy)
     {
-        root.querySelectorAll(".mob-tokens-panel").forEach((node) => node.remove());
+        root.querySelectorAll(".rally-panel").forEach((node) => node.remove());
         // Party proxies use a dedicated management layout instead of the base system sheet.
         target.innerHTML = "";
         target.append(panelElement);
-        root.classList.add("mob-tokens-party-sheet-layout");
+        root.classList.add("rally-party-sheet-layout");
     }
     else
     {
-        root.classList.remove("mob-tokens-party-sheet-layout");
+        root.classList.remove("rally-party-sheet-layout");
         target.prepend(panelElement);
     }
 
     refreshGroupPanel(actor, root);
 }
 
+export function removeGroupPanel(html)
+{
+    getRootElement(html)?.querySelectorAll(".rally-panel").forEach((node) => node.remove());
+}
+
 export function wireGroupPanelActions(actor, html)
 {
     const root = getRootElement(html);
-    const panel = root?.querySelector?.(".mob-tokens-panel");
+    const panel = root?.querySelector?.(".rally-panel");
     if (!panel) return;
 
     if (isPartyProxyGroupActor(actor))
@@ -75,27 +82,27 @@ export function wireGroupPanelActions(actor, html)
 
     wireMobGroupPanelActions(actor, panel);
 
-    const moraleButton = panel.querySelector(".mob-tokens-reset-morale");
-    if (moraleButton && moraleButton.dataset.actorGrouperBound !== "1")
+    const moraleButton = panel.querySelector(".rally-reset-morale");
+    if (moraleButton && moraleButton.dataset.rallyBound !== "1")
     {
-        moraleButton.dataset.actorGrouperBound = "1";
+        moraleButton.dataset.rallyBound = "1";
         moraleButton.addEventListener("click", async (event) =>
         {
             event.preventDefault();
             if (!game.user?.isGM) return;
 
             await resetMoraleFlags(actor);
-            ui.notifications?.info(tf("MOBTOKENS.Notifications.MoraleReset", {
+            ui.notifications?.info(tf("RALLY.Notifications.MoraleReset", {
                 name: actor.name
             }));
             refreshOpenGroupPanels(actor);
         });
     }
 
-    const hpInput = panel.querySelector(".mob-tokens-current-hp-input");
-    if (hpInput && hpInput.dataset.actorGrouperBound !== "1")
+    const hpInput = panel.querySelector(".rally-current-hp-input");
+    if (hpInput && hpInput.dataset.rallyBound !== "1")
     {
-        hpInput.dataset.actorGrouperBound = "1";
+        hpInput.dataset.rallyBound = "1";
         hpInput.addEventListener("focus", (event) =>
         {
             event.currentTarget?.select?.();
@@ -118,9 +125,9 @@ export function wireGroupPanelActions(actor, html)
 function wireMobGroupPanelActions(actor, panel)
 {
     const removeButton = panel.querySelector("[data-ag-action='remove-mob-creatures']");
-    if (removeButton && removeButton.dataset.actorGrouperBound !== "1")
+    if (removeButton && removeButton.dataset.rallyBound !== "1")
     {
-        removeButton.dataset.actorGrouperBound = "1";
+        removeButton.dataset.rallyBound = "1";
         removeButton.addEventListener("click", async (event) =>
         {
             event.preventDefault();
@@ -146,9 +153,9 @@ function wireMobGroupPanelActions(actor, panel)
         dropZone.classList.remove("is-drop-target");
     };
 
-    if (dropZone.dataset.actorGrouperDropBound !== "1")
+    if (dropZone.dataset.rallyDropBound !== "1")
     {
-        dropZone.dataset.actorGrouperDropBound = "1";
+        dropZone.dataset.rallyDropBound = "1";
 
         dropZone.addEventListener("dragover", (event) =>
         {
@@ -180,14 +187,13 @@ function wireMobGroupPanelActions(actor, panel)
             const droppedActors = await getDroppedActorsFromEvent(event);
             if (droppedActors.length < 1)
             {
-                ui.notifications?.warn(t("MOBTOKENS.Errors.MobDropActorsOnly"));
+                ui.notifications?.warn(t("RALLY.Errors.MobDropActorsOnly"));
                 return;
             }
 
             const flags = getGroupFlags(actor);
             const sourceActorId = String(flags.sourceActorId ?? actor.id ?? "");
-            const hpPerCreature = Math.max(Number(flags.hpPerCreature) || 0, 1);
-            let addedCreatureCount = 0;
+            const joining = [];
 
             for (const droppedActor of droppedActors)
             {
@@ -195,9 +201,9 @@ function wireMobGroupPanelActions(actor, panel)
 
                 if (!isGroupActor(droppedActor))
                 {
-                    if (String(droppedActor.id ?? "") === sourceActorId)
+                    if (getSourceActorId(droppedActor) === sourceActorId)
                     {
-                        addedCreatureCount += 1;
+                        joining.push(...getActorCreatures(droppedActor));
                     }
                     continue;
                 }
@@ -207,46 +213,24 @@ function wireMobGroupPanelActions(actor, panel)
                 const droppedSourceActorId = String(droppedFlags.sourceActorId ?? droppedActor.id ?? "");
                 if (droppedSourceActorId !== sourceActorId) continue;
 
-                addedCreatureCount += Math.max(Number(droppedFlags.remainingCount) || 0, 0);
+                joining.push(...getActorCreatures(droppedActor));
             }
+            const addedCreatureCount = joining.length;
 
             if (addedCreatureCount < 1)
             {
-                ui.notifications?.warn(t("MOBTOKENS.Errors.MobDropSourceOnly"));
+                ui.notifications?.warn(t("RALLY.Errors.MobDropSourceOnly"));
                 return;
             }
 
-            const currentFlags = getGroupFlags(actor);
-            const currentCreatureCount = Math.max(Number(currentFlags.creatureCount) || 0, 0);
-            const currentRemainingCount = Math.max(Number(currentFlags.remainingCount) || 0, 0);
-            const currentMaxGroupHP = Math.max(Number(currentFlags.maxGroupHP) || 0, 0);
-            const currentGroupHP = Math.max(Number(currentFlags.currentGroupHP) || 0, 0);
+            const added = await buildCreatures(joining, {
+                count: addedCreatureCount,
+                hpPerCreature: flags.hpRolled ? null : Math.max(Number(flags.hpPerCreature) || 0, 1),
+                sourceActor: game.actors?.get(sourceActorId) ?? actor
+            });
+            await setMobCreatures(actor, [...getMobCreatures(actor), ...added]);
 
-            const hpDelta = addedCreatureCount * hpPerCreature;
-            const nextCreatureCount = currentCreatureCount + addedCreatureCount;
-            const nextRemainingCount = currentRemainingCount + addedCreatureCount;
-            const nextMaxGroupHP = currentMaxGroupHP + hpDelta;
-            const nextCurrentGroupHP = currentGroupHP + hpDelta;
-
-            const updates = {
-                [`flags.${FLAG_SCOPE}.creatureCount`]: nextCreatureCount,
-                [`flags.${FLAG_SCOPE}.remainingCount`]: nextRemainingCount,
-                [`flags.${FLAG_SCOPE}.maxGroupHP`]: nextMaxGroupHP,
-                [`flags.${FLAG_SCOPE}.currentGroupHP`]: nextCurrentGroupHP,
-                name: `${String(currentFlags.sourceActorName ?? actor.name ?? "Group")} x${nextRemainingCount}`,
-                "prototypeToken.name": `${String(currentFlags.sourceActorName ?? actor.name ?? "Group")} x${nextRemainingCount}`
-            };
-
-            const hpPaths = getHitPointPaths(actor.system ?? {});
-            if (hpPaths)
-            {
-                updates[hpPaths.current] = nextCurrentGroupHP;
-                updates[hpPaths.max] = nextMaxGroupHP;
-            }
-
-            await actor.update(updates);
-
-            ui.notifications?.info(tf("MOBTOKENS.Notifications.GroupCreaturesAdded", {
+            ui.notifications?.info(tf("RALLY.Notifications.GroupCreaturesAdded", {
                 count: addedCreatureCount,
                 name: actor.name
             }));
@@ -261,34 +245,34 @@ async function openRemoveMobCreaturesDialog(groupActor)
     const remainingCount = Math.max(Number(flags.remainingCount) || 0, 0);
     if (remainingCount <= 1)
     {
-        ui.notifications?.warn(t("MOBTOKENS.Errors.GroupRemoveNeedAtLeastOne"));
+        ui.notifications?.warn(t("RALLY.Errors.GroupRemoveNeedAtLeastOne"));
         return;
     }
 
     const maxRemovable = Math.max(remainingCount - 1, 1);
     const content = `
-        <form class="mob-tokens-dialog mob-tokens-token-dialog">
+        <form class="rally-dialog rally-token-dialog">
             <div class="form-group">
-                <label>${foundry.utils.escapeHTML(t("MOBTOKENS.ButtonRemoveCreatures"))}</label>
+                <label>${foundry.utils.escapeHTML(t("RALLY.ButtonRemoveCreatures"))}</label>
                 <input type="number" name="removeCreatureCount" min="1" max="${maxRemovable}" value="1" step="1">
             </div>
         </form>
     `;
 
     openDialogCompat({
-        title: t("MOBTOKENS.ButtonRemoveCreatures"),
+        title: t("RALLY.ButtonRemoveCreatures"),
         content,
         buttons: {
             remove: {
                 icon: "<i class=\"fas fa-minus\"></i>",
-                label: t("MOBTOKENS.ButtonRemove"),
+                label: t("RALLY.ButtonRemove"),
                 callback: async (html) =>
                 {
                     const rawValue = Number(getInputValue(html, "removeCreatureCount"));
                     const removeCount = Math.floor(rawValue);
                     if (!Number.isInteger(removeCount) || removeCount < 1 || removeCount > maxRemovable)
                     {
-                        ui.notifications?.error(t("MOBTOKENS.Errors.GroupRemoveInvalidCount"));
+                        ui.notifications?.error(t("RALLY.Errors.GroupRemoveInvalidCount"));
                         return;
                     }
 
@@ -297,7 +281,7 @@ async function openRemoveMobCreaturesDialog(groupActor)
             },
             cancel: {
                 icon: "<i class=\"fas fa-times\"></i>",
-                label: t("MOBTOKENS.ButtonCancel")
+                label: t("RALLY.ButtonCancel")
             }
         },
         default: "remove"
@@ -306,55 +290,53 @@ async function openRemoveMobCreaturesDialog(groupActor)
 
 async function removeCreaturesFromMobGroup(groupActor, removeCount)
 {
-    const flags = getGroupFlags(groupActor);
-    const hpPerCreature = Math.max(Number(flags.hpPerCreature) || 0, 1);
-    const currentCreatureCount = Math.max(Number(flags.creatureCount) || 0, 0);
-    const currentRemainingCount = Math.max(Number(flags.remainingCount) || 0, 0);
-    const currentMaxGroupHP = Math.max(Number(flags.maxGroupHP) || 0, 0);
-    const currentGroupHP = Math.max(Number(flags.currentGroupHP) || 0, 0);
-
-    const safeRemoveCount = Math.min(removeCount, Math.max(currentRemainingCount - 1, 0));
+    const creatures = getMobCreatures(groupActor);
+    const living = getLivingCreatures(creatures);
+    const safeRemoveCount = Math.min(removeCount, living.length - 1);
     if (safeRemoveCount < 1)
     {
-        ui.notifications?.warn(t("MOBTOKENS.Errors.GroupRemoveNeedAtLeastOne"));
+        ui.notifications?.warn(t("RALLY.Errors.GroupRemoveNeedAtLeastOne"));
         return;
     }
 
-    const hpDelta = safeRemoveCount * hpPerCreature;
-    const nextCreatureCount = Math.max(currentCreatureCount - safeRemoveCount, 1);
-    const nextRemainingCount = Math.max(currentRemainingCount - safeRemoveCount, 1);
-    const nextMaxGroupHP = Math.max(currentMaxGroupHP - hpDelta, hpPerCreature);
-    const nextCurrentGroupHP = clampNumber(currentGroupHP - hpDelta, 0, nextMaxGroupHP);
-
-    const sourceActorName = String(flags.sourceActorName ?? groupActor.name ?? "Group");
-    const updates = {
-        [`flags.${FLAG_SCOPE}.creatureCount`]: nextCreatureCount,
-        [`flags.${FLAG_SCOPE}.remainingCount`]: nextRemainingCount,
-        [`flags.${FLAG_SCOPE}.maxGroupHP`]: nextMaxGroupHP,
-        [`flags.${FLAG_SCOPE}.currentGroupHP`]: nextCurrentGroupHP,
-        name: `${sourceActorName} x${nextRemainingCount}`,
-        "prototypeToken.name": `${sourceActorName} x${nextRemainingCount}`
-    };
-
-    const hpPaths = getHitPointPaths(groupActor.system ?? {});
-    if (hpPaths)
-    {
-        updates[hpPaths.current] = nextCurrentGroupHP;
-        updates[hpPaths.max] = nextMaxGroupHP;
-    }
-
-    await groupActor.update(updates);
-    ui.notifications?.info(tf("MOBTOKENS.Notifications.GroupCreaturesRemoved", {
+    // Take creatures from the back, where they are least likely to be hurt.
+    const leaving = new Set(living.slice(-safeRemoveCount));
+    await setMobCreatures(groupActor, creatures.filter((creature) => !leaving.has(creature)));
+    ui.notifications?.info(tf("RALLY.Notifications.GroupCreaturesRemoved", {
         count: safeRemoveCount,
         name: groupActor.name
     }));
     refreshOpenGroupPanels(groupActor);
 }
 
+/** Store a mob's new list of creatures, with the HP and name that follow from it. */
+async function setMobCreatures(groupActor, creatures)
+{
+    const flags = getGroupFlags(groupActor);
+    const creatureFlags = getCreatureFlags(creatures);
+    const name = getMobDisplayName({
+        customName: flags.customName,
+        sourceActorName: flags.sourceActorName ?? groupActor.name,
+        label: flags.label,
+        creatureCount: creatureFlags.creatureCount
+    }, creatureFlags.remainingCount);
+
+    const updates = { name, "prototypeToken.name": name };
+    for (const [key, value] of Object.entries(creatureFlags)) updates[`flags.${FLAG_SCOPE}.${key}`] = value;
+
+    const hpPaths = getHitPointPaths(groupActor.system ?? {});
+    if (hpPaths)
+    {
+        updates[hpPaths.current] = creatureFlags.currentGroupHP;
+        updates[hpPaths.max] = creatureFlags.maxGroupHP;
+    }
+    await groupActor.update(updates);
+}
+
 export function refreshGroupPanel(actor, html)
 {
     const root = getRootElement(html);
-    const panel = root?.querySelector?.(".mob-tokens-panel");
+    const panel = root?.querySelector?.(".rally-panel");
     if (!panel) return;
 
     if (isPartyProxyGroupActor(actor))
@@ -367,7 +349,7 @@ export function refreshGroupPanel(actor, html)
     setPanelField(panel, "sourceActorName", flags.sourceActorName ?? "-");
     setPanelField(panel, "creatureCount", Number(flags.creatureCount) || 0);
     setPanelField(panel, "remainingCount", Number(flags.remainingCount) || 0);
-    setPanelField(panel, "hpPerCreature", Number(flags.hpPerCreature) || 0);
+    setPanelField(panel, "hpPerCreature", formatHPPerCreature(flags));
     setPanelField(panel, "maxGroupHP", Number(flags.maxGroupHP) || 0);
     setPanelField(panel, "currentGroupHP", Number(flags.currentGroupHP) || 0);
     setPanelInput(panel, "currentGroupHP", Number(flags.currentGroupHP) || 0);
@@ -416,7 +398,7 @@ function setPanelInput(panel, fieldName, value)
 function buildPartyPanelData(actor)
 {
     const flags = getGroupFlags(actor);
-    const members = getPartyProxyMemberActors(actor).map((memberActor) => buildPartyMemberDisplayData(memberActor));
+    const members = buildPartyMemberRows(actor);
 
     return {
         sourceActorName: flags.sourceActorName ?? "-",
@@ -428,18 +410,26 @@ function buildPartyPanelData(actor)
     };
 }
 
-function buildPartyMemberDisplayData(memberActor)
+function buildPartyMemberRows(groupActor)
 {
+    return getPartyMembers(groupActor)
+        .map((member) => ({ member, memberActor: getPartyMemberActor(member) }))
+        .filter((entry) => entry.memberActor)
+        .map(({ member, memberActor }) => buildPartyMemberDisplayData(member, memberActor));
+}
+
+function buildPartyMemberDisplayData(member, memberActor)
+{
+    const getValue = (path) => getPartyMemberValue(member, memberActor, path);
     const hpPaths = getHitPointPaths(memberActor.system ?? {});
-    const hpCurrent = hpPaths ? (Number(foundry.utils.getProperty(memberActor, hpPaths.current)) || 0) : 0;
-    const hpMax = hpPaths ? (Number(foundry.utils.getProperty(memberActor, hpPaths.max)) || 0) : 0;
+    const hpCurrent = hpPaths ? (Number(getValue(hpPaths.current)) || 0) : 0;
+    const hpMax = hpPaths ? (Number(getValue(hpPaths.max)) || 0) : 0;
 
     const acPath = resolveFirstNumericPath(memberActor, getSystemAdapter().acPathCandidates);
-    const acValue = Number.isFinite(Number(foundry.utils.getProperty(memberActor, acPath)))
-        ? Number(foundry.utils.getProperty(memberActor, acPath))
-        : "-";
+    const armorClass = acPath ? Number(getValue(acPath)) : Number.NaN;
+    const acValue = Number.isFinite(armorClass) ? armorClass : "-";
 
-    const conditions = (memberActor.effects ?? [])
+    const conditions = getPartyMemberEffects(member, memberActor)
         .filter((effect) => !effect?.disabled && !effect?.isSuppressed)
         .map((effect) => String(effect?.name ?? effect?.label ?? "").trim())
         .filter(Boolean)
@@ -450,11 +440,12 @@ function buildPartyMemberDisplayData(memberActor)
         : 0;
 
     return {
+        memberId: String(member.memberId),
         actorId: String(memberActor.id ?? ""),
-        img: memberActor.prototypeToken?.texture?.src || memberActor.img || "icons/svg/mystery-man.svg",
-        name: String(memberActor.name ?? "-"),
-        hpCurrent,
-        hpMax,
+        img: member.token?.texture?.src || memberActor.prototypeToken?.texture?.src || memberActor.img || "icons/svg/mystery-man.svg",
+        name: String(member.token?.name || memberActor.name || "-"),
+        // Some systems only roll HP when a token is placed.
+        hpLabel: hpMax > 0 || hpCurrent > 0 ? `${hpCurrent}/${hpMax}` : "-",
         hpPercent,
         ac: acValue,
         conditions
@@ -470,25 +461,25 @@ function refreshPartyProxyPanel(actor, panel)
     const membersHost = panel.querySelector("[data-ag-section='party-members']");
     if (!(membersHost instanceof HTMLElement)) return;
 
-    const members = getPartyProxyMemberActors(actor).map((memberActor) => buildPartyMemberDisplayData(memberActor));
+    const members = buildPartyMemberRows(actor);
     if (members.length < 1)
     {
-        membersHost.innerHTML = `<div class="mob-tokens-party-member-empty">${foundry.utils.escapeHTML(t("MOBTOKENS.PanelPartyNoMembers"))}</div>`;
+        membersHost.innerHTML = `<div class="rally-party-member-empty">${foundry.utils.escapeHTML(t("RALLY.PanelPartyNoMembers"))}</div>`;
         return;
     }
 
-    const removeLabel = foundry.utils.escapeHTML(t("MOBTOKENS.ButtonRemove"));
+    const removeLabel = foundry.utils.escapeHTML(t("RALLY.ButtonRemove"));
     membersHost.innerHTML = members.map((member) => `
-        <div class="mob-tokens-party-member-row" data-ag-party-member-row="${foundry.utils.escapeHTML(member.actorId)}">
-            <img class="mob-tokens-party-member-portrait" src="${foundry.utils.escapeHTML(member.img)}" alt="${foundry.utils.escapeHTML(member.name)}">
-            <div class="mob-tokens-party-member-main">
-                <div class="mob-tokens-party-member-name">${foundry.utils.escapeHTML(member.name)}</div>
-                <div class="mob-tokens-party-member-hpbar" aria-label="HP ${member.hpCurrent}/${member.hpMax}">
-                    <div class="mob-tokens-party-member-hpfill" style="width: ${member.hpPercent}%;"></div>
+        <div class="rally-party-member-row" data-ag-party-member-row="${foundry.utils.escapeHTML(member.actorId)}">
+            <img class="rally-party-member-portrait" src="${foundry.utils.escapeHTML(member.img)}" alt="${foundry.utils.escapeHTML(member.name)}">
+            <div class="rally-party-member-main">
+                <div class="rally-party-member-name">${foundry.utils.escapeHTML(member.name)}</div>
+                <div class="rally-party-member-hpbar" aria-label="HP ${member.hpLabel}">
+                    <div class="rally-party-member-hpfill" style="width: ${member.hpPercent}%;"></div>
                 </div>
-                <div class="mob-tokens-party-member-meta">HP ${member.hpCurrent}/${member.hpMax} | AC ${member.ac} | ${foundry.utils.escapeHTML(member.conditions)}</div>
+                <div class="rally-party-member-meta">HP ${member.hpLabel} | AC ${member.ac} | ${foundry.utils.escapeHTML(member.conditions)}</div>
             </div>
-            ${game.user?.isGM ? `<button type="button" class="mob-tokens-party-member-remove mob-tokens-button" data-ag-action="remove-party-member" data-ag-actor-id="${foundry.utils.escapeHTML(member.actorId)}">${removeLabel}</button>` : ""}
+            ${game.user?.isGM ? `<button type="button" class="rally-party-member-remove rally-button" data-ag-action="remove-party-member" data-ag-member-id="${foundry.utils.escapeHTML(member.memberId)}">${removeLabel}</button>` : ""}
         </div>
     `).join("");
 
@@ -511,8 +502,8 @@ function wirePartyProxyPanelActions(actor, panel)
 
     for (const dropZone of dropZones)
     {
-        if (dropZone.dataset.actorGrouperDropBound === "1") continue;
-        dropZone.dataset.actorGrouperDropBound = "1";
+        if (dropZone.dataset.rallyDropBound === "1") continue;
+        dropZone.dataset.rallyDropBound = "1";
 
         const clearDropTarget = () =>
         {
@@ -549,29 +540,24 @@ function wirePartyProxyPanelActions(actor, panel)
             const droppedActors = await getDroppedActorsFromEvent(event);
             if (droppedActors.length < 1)
             {
-                ui.notifications?.warn(t("MOBTOKENS.Errors.PartyDropActorsOnly"));
+                ui.notifications?.warn(t("RALLY.Errors.PartyDropActorsOnly"));
                 return;
             }
 
-            const currentMembers = getPartyProxyMemberActors(actor);
-            const existingIds = new Set(currentMembers.map((memberActor) => String(memberActor.id ?? "")));
-            const actorsToAdd = droppedActors.filter((memberActor) =>
-                memberActor instanceof Actor
-                && !isGroupActor(memberActor)
-                && !existingIds.has(String(memberActor.id ?? ""))
-            );
+            const currentMembers = getPartyMembers(actor);
+            const actorsToAdd = droppedActors.filter((memberActor) => canJoinParty(memberActor, currentMembers));
 
             if (actorsToAdd.length < 1)
             {
-                ui.notifications?.warn(t("MOBTOKENS.Errors.PartyDropNoNewMembers"));
+                ui.notifications?.warn(t("RALLY.Errors.PartyDropNoNewMembers"));
                 return;
             }
 
-            const nextMembers = [...currentMembers, ...actorsToAdd];
-            const updated = await setPartyProxyMemberActors(actor, nextMembers);
+            const nextMembers = [...currentMembers, ...actorsToAdd.map((memberActor) => createPartyMember(memberActor))];
+            const updated = await setPartyMembers(actor, nextMembers);
             if (!updated) return;
 
-            ui.notifications?.info(tf("MOBTOKENS.Notifications.PartyMembersAdded", {
+            ui.notifications?.info(tf("RALLY.Notifications.PartyMembersAdded", {
                 count: actorsToAdd.length
             }));
             refreshOpenGroupPanels(actor);
@@ -579,9 +565,9 @@ function wirePartyProxyPanelActions(actor, panel)
     }
 
     const addButton = panel.querySelector("[data-ag-action='add-party-members']");
-    if (addButton && addButton.dataset.actorGrouperBound !== "1")
+    if (addButton && addButton.dataset.rallyBound !== "1")
     {
-        addButton.dataset.actorGrouperBound = "1";
+        addButton.dataset.rallyBound = "1";
         addButton.addEventListener("click", async (event) =>
         {
             event.preventDefault();
@@ -595,8 +581,8 @@ function wirePartyProxyPanelActions(actor, panel)
     const removeButtons = panel.querySelectorAll("[data-ag-action='remove-party-member']");
     for (const button of removeButtons)
     {
-        if (button.dataset.actorGrouperBound === "1") continue;
-        button.dataset.actorGrouperBound = "1";
+        if (button.dataset.rallyBound === "1") continue;
+        button.dataset.rallyBound = "1";
         button.addEventListener("click", async (event) =>
         {
             event.preventDefault();
@@ -604,18 +590,17 @@ function wirePartyProxyPanelActions(actor, panel)
             event.stopImmediatePropagation?.();
             if (!game.user?.isGM) return;
 
-            const actorId = String(button.getAttribute("data-ag-actor-id") ?? "").trim();
-            if (!actorId) return;
+            const memberId = String(button.getAttribute("data-ag-member-id") ?? "").trim();
+            if (!memberId) return;
 
-            const currentMembers = getPartyProxyMemberActors(actor);
-            const nextMembers = currentMembers.filter((memberActor) => String(memberActor.id) !== actorId);
+            const nextMembers = getPartyMembers(actor).filter((member) => member.memberId !== memberId);
             if (nextMembers.length < 1)
             {
-                ui.notifications?.warn(t("MOBTOKENS.Errors.PartyGroupNeedsOneMember"));
+                ui.notifications?.warn(t("RALLY.Errors.PartyGroupNeedsOneMember"));
                 return;
             }
 
-            const updated = await setPartyProxyMemberActors(actor, nextMembers);
+            const updated = await setPartyMembers(actor, nextMembers);
             if (!updated) return;
             refreshOpenGroupPanels(actor);
         });
@@ -712,46 +697,43 @@ function uniqueActors(actors)
 
 async function openAddPartyMembersDialog(groupActor)
 {
-    const existingMembers = getPartyProxyMemberActors(groupActor);
-    const existingIds = new Set(existingMembers.map((actor) => String(actor.id)));
+    const existingMembers = getPartyMembers(groupActor);
     const candidates = Array.from(game.actors?.contents ?? [])
-        .filter((actor) => actor instanceof Actor)
-        .filter((actor) => !isGroupActor(actor))
-        .filter((actor) => !existingIds.has(String(actor.id)));
+        .filter((actor) => canJoinParty(actor, existingMembers));
 
     if (candidates.length < 1)
     {
-        ui.notifications?.warn(t("MOBTOKENS.Errors.PartyGroupNoEligibleMembersToAdd"));
+        ui.notifications?.warn(t("RALLY.Errors.PartyGroupNoEligibleMembersToAdd"));
         return;
     }
 
     const rows = candidates.map((actor) => `
-        <label class="mob-tokens-party-actor-option" data-ag="party-actor-option" data-actor-name="${foundry.utils.escapeHTML(String(actor.name ?? "").toLowerCase())}" data-actor-type="${foundry.utils.escapeHTML(String(actor.type ?? "").toLowerCase())}">
+        <label class="rally-party-actor-option" data-ag="party-actor-option" data-actor-name="${foundry.utils.escapeHTML(String(actor.name ?? "").toLowerCase())}" data-actor-type="${foundry.utils.escapeHTML(String(actor.type ?? "").toLowerCase())}">
             <input type="checkbox" name="memberActorIds" value="${foundry.utils.escapeHTML(String(actor.id ?? ""))}">
-            <span class="mob-tokens-party-actor-name">${foundry.utils.escapeHTML(String(actor.name ?? "-"))}</span>
-            <small class="mob-tokens-party-actor-type">(${foundry.utils.escapeHTML(String(actor.type ?? "actor"))})</small>
+            <span class="rally-party-actor-name">${foundry.utils.escapeHTML(String(actor.name ?? "-"))}</span>
+            <small class="rally-party-actor-type">(${foundry.utils.escapeHTML(String(actor.type ?? "actor"))})</small>
         </label>
     `).join("");
 
     const content = `
-        <form class="mob-tokens-dialog mob-tokens-token-dialog mob-tokens-party-actors-dialog">
+        <form class="rally-dialog rally-token-dialog rally-party-actors-dialog">
             <div class="form-group">
-                <label>${t("MOBTOKENS.DialogPartyActorSearch")}</label>
-                <input data-ag="party-actor-filter" type="text" autocomplete="off" placeholder="${foundry.utils.escapeHTML(t("MOBTOKENS.DialogPartyActorSearchPlaceholder"))}">
+                <label>${t("RALLY.DialogPartyActorSearch")}</label>
+                <input data-ag="party-actor-filter" type="text" autocomplete="off" placeholder="${foundry.utils.escapeHTML(t("RALLY.DialogPartyActorSearchPlaceholder"))}">
             </div>
-            <div class="mob-tokens-party-actor-list" data-ag="party-actor-list">
+            <div class="rally-party-actor-list" data-ag="party-actor-list">
                 ${rows}
             </div>
         </form>
     `;
 
     openDialogCompat({
-        title: t("MOBTOKENS.DialogAddPartyMembersTitle"),
+        title: t("RALLY.DialogAddPartyMembersTitle"),
         content,
         buttons: {
             add: {
                 icon: "<i class=\"fas fa-plus\"></i>",
-                label: t("MOBTOKENS.ButtonAddMembers"),
+                label: t("RALLY.ButtonAddMembers"),
                 callback: async (html) =>
                 {
                     const root = html instanceof HTMLElement ? html : html?.[0];
@@ -765,11 +747,14 @@ async function openAddPartyMembersDialog(groupActor)
                         .filter((actor) => actor instanceof Actor && !isGroupActor(actor));
                     if (selectedActors.length < 1) return;
 
-                    const mergedMembers = [...existingMembers, ...selectedActors];
-                    const updated = await setPartyProxyMemberActors(groupActor, mergedMembers);
+                    const mergedMembers = [
+                        ...getPartyMembers(groupActor),
+                        ...selectedActors.map((actor) => createPartyMember(actor))
+                    ];
+                    const updated = await setPartyMembers(groupActor, mergedMembers);
                     if (!updated) return;
 
-                    ui.notifications?.info(tf("MOBTOKENS.Notifications.PartyMembersAdded", {
+                    ui.notifications?.info(tf("RALLY.Notifications.PartyMembersAdded", {
                         count: selectedActors.length
                     }));
                     refreshOpenGroupPanels(groupActor);
@@ -777,7 +762,7 @@ async function openAddPartyMembersDialog(groupActor)
             },
             cancel: {
                 icon: "<i class=\"fas fa-times\"></i>",
-                label: t("MOBTOKENS.ButtonCancel")
+                label: t("RALLY.ButtonCancel")
             }
         },
         default: "add",
@@ -809,9 +794,9 @@ async function openAddPartyMembersDialog(groupActor)
 async function applyCurrentHPFromPanel(actor, panel)
 {
     if (!game.user?.isGM) return;
-    if (panel?.dataset?.mobTokensUpdatingCurrentHp === "1") return;
+    if (panel?.dataset?.rallyUpdatingCurrentHp === "1") return;
 
-    const hpInput = panel?.querySelector?.(".mob-tokens-current-hp-input");
+    const hpInput = panel?.querySelector?.(".rally-current-hp-input");
     if (!(hpInput instanceof HTMLInputElement)) return;
 
     const flags = getGroupFlags(actor);
@@ -820,7 +805,7 @@ async function applyCurrentHPFromPanel(actor, panel)
     const requestedHP = parseCurrentHPInput(hpInput.value, existingCurrentHP);
     if (!Number.isFinite(requestedHP))
     {
-        ui.notifications?.error(t("MOBTOKENS.Errors.InvalidCurrentHP"));
+        ui.notifications?.error(t("RALLY.Errors.InvalidCurrentHP"));
         refreshOpenGroupPanels(actor);
         return;
     }
@@ -843,14 +828,14 @@ async function applyCurrentHPFromPanel(actor, panel)
         updates[`flags.${FLAG_SCOPE}.currentGroupHP`] = currentGroupHP;
     }
 
-    panel.dataset.mobTokensUpdatingCurrentHp = "1";
+    panel.dataset.rallyUpdatingCurrentHp = "1";
     try
     {
         await actor.update(updates);
     }
     finally
     {
-        panel.dataset.mobTokensUpdatingCurrentHp = "0";
+        panel.dataset.rallyUpdatingCurrentHp = "0";
     }
 }
 

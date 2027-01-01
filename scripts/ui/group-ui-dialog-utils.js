@@ -1,15 +1,15 @@
 import { getRootElement } from "../core/helpers.js";
 
-const TEMPLATE_BASE_PATH = "modules/mob-tokens/templates";
+const TEMPLATE_BASE_PATH = "modules/rally/templates";
 
-export async function renderActorGrouperTemplate(templateName, data = {})
+export async function renderRallyTemplate(templateName, data = {})
 {
     const templatePath = `${TEMPLATE_BASE_PATH}/${templateName}.hbs`;
     const renderFn = foundry?.applications?.handlebars?.renderTemplate
         ?? globalThis.renderTemplate;
     if (typeof renderFn !== "function")
     {
-        throw new Error("Mob Tokens could not find a template renderer.");
+        throw new Error("Rally could not find a template renderer.");
     }
 
     return renderFn(templatePath, data);
@@ -44,7 +44,7 @@ export function openDialogCompat(config)
     const DialogV2 = foundry?.applications?.api?.DialogV2;
     if (!DialogV2)
     {
-        throw new Error("Mob Tokens requires foundry.applications.api.DialogV2 for dialog rendering.");
+        throw new Error("Rally requires foundry.applications.api.DialogV2 for dialog rendering.");
     }
 
     const buttons = Object.entries(config?.buttons ?? {}).map(([action, buttonConfig]) => ({

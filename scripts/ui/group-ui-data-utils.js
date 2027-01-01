@@ -1,5 +1,6 @@
-import { clampNumber } from "../core/helpers.js";
 import { getSystemAdapter } from "../systems/system-adapter.js";
+import { ensureGroupFolder, getGroupFolder } from "../actors/group-library.js";
+import { getMoraleCheck } from "../actors/group-model.js";
 import { t } from "../core/text.js";
 
 export function getCreateDialogStatConfig(actor)
@@ -11,7 +12,7 @@ export function getCreateDialogStatConfig(actor)
     return {
         showMoraleField: Boolean(moralePath),
         moralePath,
-        defaultMorale: resolveNumericValue(actor, moralePath, adapter.defaultMoraleValue ?? 50),
+        defaultMorale: getMoraleCheck(actor).target,
         showArmorClassField: Boolean(armorClassPath),
         armorClassPath,
         defaultArmorClass: resolveNumericValue(actor, armorClassPath, adapter.defaultArmorClassValue ?? 10)
@@ -72,13 +73,20 @@ function parseNumericLike(value)
     return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
-export function getActorFolderOptions(defaultFolderId = "")
+const NEW_GROUP_FOLDER = "rally-new-folder";
+
+export function getActorFolderOptions()
 {
+    const defaultFolderId = getGroupFolder()?.id ?? NEW_GROUP_FOLDER;
     const options = [{
         id: "",
-        label: t("MOBTOKENS.DialogFolderRoot"),
-        selected: !defaultFolderId
+        label: t("RALLY.DialogFolderRoot"),
+        selected: false
     }];
+    if (defaultFolderId === NEW_GROUP_FOLDER)
+    {
+        options.push({ id: NEW_GROUP_FOLDER, label: t("RALLY.DialogNewGroupFolder"), selected: true });
+    }
 
     const folders = (game.folders?.filter((folder) => folder.type === "Actor") ?? [])
         .slice()
@@ -102,7 +110,13 @@ export function getActorFolderOptions(defaultFolderId = "")
     return options;
 }
 
-export function getFolderIdFromInput(value)
+/** The chosen folder's ID, making the group folder first if that was the choice. */
+export async function resolveFolderChoice(value)
+{
+    return value === NEW_GROUP_FOLDER ? (await ensureGroupFolder()).id : getFolderIdFromInput(value);
+}
+
+function getFolderIdFromInput(value)
 {
     const folderId = String(value ?? "").trim();
     return folderId.length > 0 ? folderId : null;
@@ -134,15 +148,18 @@ export function suggestSplitCounts(total, groups)
     return values.join(", ");
 }
 
-export function distributeHPAcrossSplits(totalCurrentHP, splitCounts, hpPerCreature)
+/** Check the count and HP typed into a create dialog. A null hpPerCreature means "rolled". */
+export function validateCreatureInputs(creatureCount, hpPerCreature)
 {
-    let remainingHP = Math.max(Number(totalCurrentHP) || 0, 0);
-    return splitCounts.map((count) =>
+    if (!Number.isInteger(creatureCount) || creatureCount < 1)
     {
-        const maxHP = Math.max(Number(count) || 0, 0) * hpPerCreature;
-        const assigned = clampNumber(remainingHP, 0, maxHP);
-        remainingHP -= assigned;
-        return assigned;
-    });
+        ui.notifications?.error(t("RALLY.Errors.InvalidCreatureCount"));
+        return false;
+    }
+    if (hpPerCreature !== null && !(Number.isFinite(hpPerCreature) && hpPerCreature >= 1))
+    {
+        ui.notifications?.error(t("RALLY.Errors.InvalidHPPerCreature"));
+        return false;
+    }
+    return true;
 }
-

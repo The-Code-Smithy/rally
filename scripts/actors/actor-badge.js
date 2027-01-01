@@ -41,7 +41,9 @@ export function renderTokenCountBadge(token)
         text.style.strokeThickness = metrics.strokeThickness;
     }
 
-    text.text = String(remainingCount);
+    // Mobs without a name of their own show their letter, matching the sidebar.
+    const showsLabel = isMobGroupActor(actor) && flags.label && !flags.customName;
+    text.text = showsLabel ? `${flags.label} x${remainingCount}` : String(remainingCount);
     const boxWidth = Math.max(metrics.minWidth, text.width + metrics.padX * 2);
     const boxHeight = Math.max(metrics.minHeight, text.height + metrics.padY * 2);
 
@@ -54,6 +56,11 @@ export function renderTokenCountBadge(token)
     text.position.set(boxWidth / 2, boxHeight / 2);
     badge.position.set(Math.max((token.w ?? 0) - boxWidth - metrics.offset, metrics.offset), metrics.offset);
     badge.visible = true;
+}
+
+export function refreshTokenCountBadges(actor)
+{
+    for (const token of actor.getActiveTokens?.() ?? []) renderTokenCountBadge(token);
 }
 
 export function removeTokenCountBadge(token)
@@ -86,6 +93,8 @@ function createTokenCountBadge()
 
     const text = new PIXI.Text("0", textStyle);
     text.name = "text";
+    // Draw at double resolution so the number stays sharp when zoomed in.
+    text.resolution = 2;
     if (text.anchor?.set) text.anchor.set(0.5);
     badge.addChild(text);
 
@@ -95,15 +104,16 @@ function createTokenCountBadge()
 function getBadgeMetrics(token)
 {
     const baseSize = Math.max(Math.min(token?.w ?? 0, token?.h ?? 0), 32);
-    const fontSize = clampNumber(Math.round(baseSize * 0.14), 9, 15);
-    const strokeThickness = clampNumber(Math.round(fontSize * 0.2), 2, 3);
-    const padX = clampNumber(Math.round(fontSize * 0.35), 3, 7);
-    const padY = clampNumber(Math.round(fontSize * 0.16), 2, 4);
-    const minHeight = clampNumber(Math.round(baseSize * 0.16), 13, 22);
-    const minWidth = clampNumber(Math.round(baseSize * 0.18), 15, 26);
-    const radius = clampNumber(Math.round(baseSize * 0.06), 3, 7);
+    const fontSize = clampNumber(Math.round(baseSize * 0.28), 16, 64);
+    const strokeThickness = clampNumber(Math.round(fontSize * 0.12), 2, 6);
+    const padX = clampNumber(Math.round(fontSize * 0.35), 5, 22);
+    const padY = clampNumber(Math.round(fontSize * 0.08), 1, 5);
+    const minHeight = Math.round(fontSize * 1.2);
+    // At least as wide as it is tall, so single digits have room.
+    const minWidth = Math.round(fontSize * 1.4);
+    const radius = clampNumber(Math.round(fontSize * 0.3), 4, 18);
     const offset = clampNumber(Math.round(baseSize * 0.02), 1, 4);
-    const borderWidth = clampNumber(Math.round(baseSize * 0.015), 1, 2);
+    const borderWidth = clampNumber(Math.round(baseSize * 0.015), 1, 4);
 
     return {
         fontSize,

@@ -1,41 +1,41 @@
-<section class="mob-tokens-panel mob-tokens-party-panel">
-    <div class="mob-tokens-party-dropzone" data-ag-section="party-dropzone">
+<section class="rally-panel rally-party-panel">
+    <div class="rally-party-dropzone" data-ag-section="party-dropzone">
         <h3>Party Group Members</h3>
-        <div class="mob-tokens-grid">
+        <div class="rally-grid">
             <div><strong>Original Count</strong><span data-ag-field="creatureCount">{{creatureCount}}</span></div>
             <div><strong>Remaining Count</strong><span data-ag-field="remainingCount">{{remainingCount}}</span></div>
         </div>
         {{#if isGM}}
-        <div class="mob-tokens-party-drop-hint">Drag actor entries here to add members.</div>
+        <div class="rally-party-drop-hint">Drag actor entries here to add members.</div>
         {{/if}}
     </div>
 
-    <div class="mob-tokens-party-members" data-ag-section="party-members">
+    <div class="rally-party-members" data-ag-section="party-members">
         {{#if hasMembers}}
         {{#each members}}
-        <div class="mob-tokens-party-member-row" data-ag-party-member-row="{{actorId}}">
-            <img class="mob-tokens-party-member-portrait" src="{{img}}" alt="{{name}}" />
-            <div class="mob-tokens-party-member-main">
-                <div class="mob-tokens-party-member-name">{{name}}</div>
-                <div class="mob-tokens-party-member-hpbar" aria-label="HP {{hpCurrent}}/{{hpMax}}">
-                    <div class="mob-tokens-party-member-hpfill" style="width: {{hpPercent}}%;"></div>
+        <div class="rally-party-member-row" data-ag-party-member-row="{{actorId}}">
+            <img class="rally-party-member-portrait" src="{{img}}" alt="{{name}}" />
+            <div class="rally-party-member-main">
+                <div class="rally-party-member-name">{{name}}</div>
+                <div class="rally-party-member-hpbar" aria-label="HP {{hpLabel}}">
+                    <div class="rally-party-member-hpfill" style="width: {{hpPercent}}%;"></div>
                 </div>
-                <div class="mob-tokens-party-member-meta">HP {{hpCurrent}}/{{hpMax}} | AC {{ac}} | {{conditions}}</div>
+                <div class="rally-party-member-meta">HP {{hpLabel}} | AC {{ac}} | {{conditions}}</div>
             </div>
             {{#if @root.isGM}}
-            <button type="button" class="mob-tokens-party-member-remove mob-tokens-button"
-                data-ag-action="remove-party-member" data-ag-actor-id="{{actorId}}">Remove</button>
+            <button type="button" class="rally-party-member-remove rally-button"
+                data-ag-action="remove-party-member" data-ag-member-id="{{memberId}}">Remove</button>
             {{/if}}
         </div>
         {{/each}}
         {{else}}
-        <div class="mob-tokens-party-member-empty">No members are currently assigned to this party group.</div>
+        <div class="rally-party-member-empty">No members are currently assigned to this party group.</div>
         {{/if}}
     </div>
 
     {{#if isGM}}
-    <div class="mob-tokens-actions">
-        <button type="button" class="mob-tokens-button" data-ag-action="add-party-members">Add Members</button>
+    <div class="rally-actions">
+        <button type="button" class="rally-button" data-ag-action="add-party-members">Add Members</button>
     </div>
     {{/if}}
 </section>

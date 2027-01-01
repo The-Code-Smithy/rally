@@ -1,4 +1,4 @@
-.mob-tokens-panel {
+.rally-panel {
     margin: 0 0 1rem;
     padding: 0.75rem;
     border: 1px solid var(--color-border-light-tertiary);
@@ -9,55 +9,55 @@
     pointer-events: auto;
 }
 
-.mob-tokens-panel * {
+.rally-panel * {
     pointer-events: auto;
 }
 
-.mob-tokens-panel h3 {
+.rally-panel h3 {
     margin: 0 0 0.5rem;
     font-size: 1rem;
 }
 
-.mob-tokens-grid {
+.rally-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 0.5rem 0.75rem;
 }
 
-.mob-tokens-grid div {
+.rally-grid div {
     display: flex;
     flex-direction: column;
     gap: 0.125rem;
 }
 
-.mob-tokens-grid strong {
+.rally-grid strong {
     font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     opacity: 0.8;
 }
 
-.mob-tokens-actions {
+.rally-actions {
     margin-top: 0.625rem;
     width: 100%;
     display: flex;
 }
 
-.mob-tokens-actions--dual {
+.rally-actions--dual {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
 }
 
-.mob-tokens-actions--dual .mob-tokens-button:only-child {
+.rally-actions--dual .rally-button:only-child {
     grid-column: 1 / -1;
 }
 
-.mob-tokens-actions--dual>button {
+.rally-actions--dual>button {
     min-width: 0;
 }
 
-.mob-tokens-inline-edit {
+.rally-inline-edit {
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -66,7 +66,7 @@
     margin-left: 0;
 }
 
-.mob-tokens-current-hp-input {
+.rally-current-hp-input {
     width: 5rem;
     text-align: left;
     margin-left: 0;
@@ -74,9 +74,9 @@
     cursor: text;
 }
 
-.mob-tokens-panel .mob-tokens-reset-morale,
-.tidy5e-sheet .mob-tokens-panel .mob-tokens-reset-morale,
-.mob-tokens-panel .mob-tokens-button {
+.rally-panel .rally-reset-morale,
+.tidy5e-sheet .rally-panel .rally-reset-morale,
+.rally-panel .rally-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -100,79 +100,140 @@
     transition: transform 120ms ease, background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
-.mob-tokens-panel .mob-tokens-reset-morale:hover,
-.mob-tokens-panel .mob-tokens-reset-morale:focus,
-.tidy5e-sheet .mob-tokens-panel .mob-tokens-reset-morale:hover,
-.tidy5e-sheet .mob-tokens-panel .mob-tokens-reset-morale:focus,
-.mob-tokens-panel .mob-tokens-button:hover,
-.mob-tokens-panel .mob-tokens-button:focus {
+.rally-panel .rally-reset-morale:hover,
+.rally-panel .rally-reset-morale:focus,
+.tidy5e-sheet .rally-panel .rally-reset-morale:hover,
+.tidy5e-sheet .rally-panel .rally-reset-morale:focus,
+.rally-panel .rally-button:hover,
+.rally-panel .rally-button:focus {
     border-color: var(--color-border-highlight, #8aa3ff);
     background: linear-gradient(180deg, color-mix(in srgb, var(--color-bg-btn-minor, #3b4258) 70%, #6c77a0), var(--color-bg-btn-minor, #3b4258));
     transform: translateY(-1px);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
-.mob-tokens-panel .mob-tokens-reset-morale:active,
-.mob-tokens-panel .mob-tokens-button:active {
+.rally-panel .rally-reset-morale:active,
+.rally-panel .rally-button:active {
     transform: translateY(0);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 /* Keep mob action buttons visibly clickable even on aggressive sheet theme overrides. */
-.mob-tokens-panel [data-ag-section='mob-actions'] .mob-tokens-button,
-.mob-tokens-panel [data-ag-section='mob-actions'] .mob-tokens-reset-morale {
+.rally-panel [data-ag-section='mob-actions'] .rally-button,
+.rally-panel [data-ag-section='mob-actions'] .rally-reset-morale {
     border: 1px solid color-mix(in srgb, var(--color-border-light-primary, #6f778a) 85%, #cfd8ff) !important;
     background: linear-gradient(180deg, color-mix(in srgb, var(--color-bg-btn-minor, #2f3544) 70%, #59627a), var(--color-bg-btn-minor, #2f3544)) !important;
     color: var(--color-text-light-highlight, #f5f7ff) !important;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 4px rgba(0, 0, 0, 0.35) !important;
 }
 
-.mob-tokens-panel [data-ag-section='mob-actions'] .mob-tokens-button:hover,
-.mob-tokens-panel [data-ag-section='mob-actions'] .mob-tokens-button:focus,
-.mob-tokens-panel [data-ag-section='mob-actions'] .mob-tokens-reset-morale:hover,
-.mob-tokens-panel [data-ag-section='mob-actions'] .mob-tokens-reset-morale:focus {
+.rally-panel [data-ag-section='mob-actions'] .rally-button:hover,
+.rally-panel [data-ag-section='mob-actions'] .rally-button:focus,
+.rally-panel [data-ag-section='mob-actions'] .rally-reset-morale:hover,
+.rally-panel [data-ag-section='mob-actions'] .rally-reset-morale:focus {
     border-color: var(--color-border-highlight, #8aa3ff) !important;
     background: linear-gradient(180deg, color-mix(in srgb, var(--color-bg-btn-minor, #3b4258) 70%, #6c77a0), var(--color-bg-btn-minor, #3b4258)) !important;
 }
 
-.mob-tokens-dialog .form-group {
+.rally-dialog .form-group {
     margin-bottom: 0.75rem;
 }
 
-.mob-tokens-dialog label {
+.rally-dialog label {
     display: block;
     margin-bottom: 0.25rem;
     font-weight: 600;
 }
 
-.mob-tokens-dialog input {
+.rally-dialog input {
     width: 100%;
 }
 
-.mob-tokens-checkbox-group label {
+.rally-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: min(32rem, 80vw);
+}
+
+.rally-form .rally-form-summary {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.rally-form fieldset {
+    margin: 0;
+    padding: 0.5rem 0.75rem 0.75rem;
+    border: 1px solid var(--color-fieldset-border, rgb(128 128 128 / 50%));
+    border-radius: 4px;
+}
+
+.rally-form legend {
+    padding: 0 0.375rem;
+    font-weight: 700;
+}
+
+.rally-form .rally-form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    gap: 0.75rem;
+}
+
+.rally-form .rally-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    margin: 0;
+}
+
+.rally-form .rally-field select {
+    width: 100%;
+}
+
+.rally-form .rally-form-note {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}
+
+.rally-form .rally-form-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.rally-form .rally-form-check input {
+    flex: none;
+    width: var(--checkbox-size, auto);
+    margin: 0;
+}
+
+.rally-checkbox-group label {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     font-weight: 500;
 }
 
-.mob-tokens-checkbox-group input[type="checkbox"] {
+.rally-checkbox-group input[type="checkbox"] {
     width: auto;
 }
 
-.mob-tokens-party-filter-options {
+.rally-party-filter-options {
     display: grid;
     gap: 0.25rem;
 }
 
-.mob-tokens-party-actor-list {
+.rally-party-actor-list {
     max-height: 280px;
     overflow: auto;
     display: grid;
     gap: 0.35rem;
 }
 
-.mob-tokens-party-actor-option {
+.rally-party-actor-option {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
@@ -183,25 +244,25 @@
     cursor: pointer;
 }
 
-.mob-tokens-party-actor-option input[type="checkbox"] {
+.rally-party-actor-option input[type="checkbox"] {
     width: auto;
     margin: 0;
 }
 
-.mob-tokens-party-actor-option .mob-tokens-party-actor-name {
+.rally-party-actor-option .rally-party-actor-name {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.mob-tokens-party-actor-option .mob-tokens-party-actor-type {
+.rally-party-actor-option .rally-party-actor-type {
     opacity: 0.8;
     margin: 0;
     white-space: nowrap;
 }
 
-.mob-tokens-party-members {
+.rally-party-members {
     display: grid;
     gap: 0.35rem;
     margin-top: 0.75rem;
@@ -211,12 +272,12 @@
     transition: border-color 120ms ease, background-color 120ms ease;
 }
 
-.mob-tokens-party-members.is-drop-target {
+.rally-party-members.is-drop-target {
     border-color: var(--color-border-highlight, #8aa3ff);
     background: color-mix(in srgb, var(--color-bg-btn-minor, #2f3544) 25%, transparent);
 }
 
-.mob-tokens-party-member-row {
+.rally-party-member-row {
     display: grid;
     grid-template-columns: 2rem minmax(0, 1fr) auto;
     align-items: center;
@@ -226,7 +287,7 @@
     border-radius: 6px;
 }
 
-.mob-tokens-party-member-portrait {
+.rally-party-member-portrait {
     width: 2rem;
     height: 2rem;
     border-radius: 4px;
@@ -234,18 +295,18 @@
     border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-.mob-tokens-party-member-main {
+.rally-party-member-main {
     min-width: 0;
 }
 
-.mob-tokens-party-member-name {
+.rally-party-member-name {
     font-weight: 700;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.mob-tokens-party-member-hpbar {
+.rally-party-member-hpbar {
     width: 100%;
     height: 0.42rem;
     margin: 0.18rem 0 0.18rem;
@@ -254,14 +315,14 @@
     overflow: hidden;
 }
 
-.mob-tokens-party-member-hpfill {
+.rally-party-member-hpfill {
     height: 100%;
     border-radius: 999px;
     background: linear-gradient(90deg, #84d35d 0%, #4fbf71 100%);
     transition: width 160ms ease;
 }
 
-.mob-tokens-party-member-meta {
+.rally-party-member-meta {
     font-size: 0.75rem;
     opacity: 0.82;
     white-space: nowrap;
@@ -269,7 +330,7 @@
     text-overflow: ellipsis;
 }
 
-.mob-tokens-panel .mob-tokens-party-member-remove {
+.rally-panel .rally-party-member-remove {
     width: auto;
     min-height: 1.6rem;
     padding: 0.2rem 0.45rem;
@@ -277,13 +338,13 @@
     flex: 0 0 auto;
 }
 
-.mob-tokens-party-member-empty {
+.rally-party-member-empty {
     opacity: 0.8;
     font-style: italic;
     font-size: 0.85rem;
 }
 
-.mob-tokens-group-dropzone {
+.rally-group-dropzone {
     border: 1px dashed var(--color-border-light-tertiary, rgba(255, 255, 255, 0.2));
     border-radius: 6px;
     padding: 0.45rem 0.5rem;
@@ -295,18 +356,18 @@
     transition: border-color 120ms ease, background-color 120ms ease;
 }
 
-.mob-tokens-group-dropzone.is-drop-target {
+.rally-group-dropzone.is-drop-target {
     border-color: var(--color-border-highlight, #8aa3ff);
     background: color-mix(in srgb, var(--color-bg-btn-minor, #2f3544) 40%, transparent);
 }
 
-.mob-tokens-group-drop-hint {
+.rally-group-drop-hint {
     margin-top: 0.35rem;
     font-size: 0.75rem;
     opacity: 0.8;
 }
 
-.mob-tokens-party-dropzone {
+.rally-party-dropzone {
     border: 1px dashed var(--color-border-light-tertiary, rgba(255, 255, 255, 0.2));
     border-radius: 6px;
     padding: 0.45rem 0.5rem;
@@ -314,32 +375,60 @@
     transition: border-color 120ms ease, background-color 120ms ease;
 }
 
-.mob-tokens-party-dropzone.is-drop-target {
+.rally-party-dropzone.is-drop-target {
     border-color: var(--color-border-highlight, #8aa3ff);
     background: color-mix(in srgb, var(--color-bg-btn-minor, #2f3544) 40%, transparent);
 }
 
-.mob-tokens-party-drop-hint {
+.rally-party-drop-hint {
     margin-top: 0.35rem;
     font-size: 0.75rem;
     opacity: 0.8;
 }
 
-.mob-tokens-party-sheet-layout .mob-tokens-panel.mob-tokens-party-panel {
+.rally-party-sheet-layout .rally-panel.rally-party-panel {
     margin: 0;
     padding: 0.5rem;
 }
 
-.mob-tokens-party-sheet-layout .mob-tokens-party-members {
+.rally-party-sheet-layout .rally-party-members {
     margin-top: 0.5rem;
 }
 
-#token-hud .control-icon.mob-tokens-create-group,
-#token-hud .control-icon.mob-tokens-split-group {
-    color: var(--color-text-light-highlight);
+#token-hud .control-icon.rally-hud-button {
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    width: max-content;
+    height: var(--control-size);
+    padding: 0 10px;
+    border: 1px solid var(--rally-hud-border);
+    background: var(--rally-hud-background);
+    color: #fff;
+    font-size: 1rem;
+    line-height: 1;
+    white-space: nowrap;
 }
 
-#token-hud .control-icon.mob-tokens-create-group i,
-#token-hud .control-icon.mob-tokens-split-group i {
-    font-size: 1rem;
+#token-hud .control-icon.rally-hud-button:hover,
+#token-hud .control-icon.rally-hud-button:focus-visible {
+    background: var(--rally-hud-border);
+    color: #fff;
+}
+
+#token-hud .rally-hud-button--mob {
+    --rally-hud-background: #7f1d1d;
+    --rally-hud-border: #b91c1c;
+}
+
+#token-hud .rally-hud-button--party {
+    --rally-hud-background: #1e3a8a;
+    --rally-hud-border: #2563eb;
+}
+
+#token-hud .rally-hud-label {
+    font-size: 0.875rem;
+    font-weight: 700;
 }

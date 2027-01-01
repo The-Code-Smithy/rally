@@ -1,36 +1,46 @@
 import { FLAG_SCOPE, UPDATE_GUARD } from "../core/constants.js";
-import { calculateRemainingCount, clampHP, formatGroupName, getActorHPState, getGroupFlags } from "./group-model.js";
+import { getGroupFlags, getMobDisplayName, parseCustomName } from "./group-model.js";
+import { getNextMobLabel } from "./group-library.js";
+import { getCreatureFlags, getMobCreatures } from "./mob-hp.js";
 import { maybeRunMoraleCheck } from "./morale.js";
-import { renderTokenCountBadge } from "./actor-badge.js";
 
-export async function syncGroupActor(actor)
+const pendingSyncs = new Map();
+
+/** Run a mob's updates one at a time, so quick hits can't both trigger its morale check. */
+export function syncGroupActor(actor, changed = {})
+{
+    const previous = pendingSyncs.get(actor.id) ?? Promise.resolve();
+    const current = previous.catch(() => undefined).then(() => applyGroupSync(actor, changed));
+    pendingSyncs.set(actor.id, current);
+    return current.finally(() =>
+    {
+        if (pendingSyncs.get(actor.id) === current) pendingSyncs.delete(actor.id);
+    });
+}
+
+async function applyGroupSync(actor, changed)
 {
     const flags = getGroupFlags(actor);
-    const hpPerCreature = Number(flags.hpPerCreature) || 0;
     const previousHP = Number(flags.currentGroupHP) || 0;
-    const hpState = getActorHPState(actor);
-    const currentGroupHP = clampHP(hpState.current, hpState.max || flags.maxGroupHP);
-    const maxGroupHP = Math.max(Number(hpState.max) || Number(flags.maxGroupHP) || 0, 0);
-    const remainingCount = calculateRemainingCount({
-        currentHP: currentGroupHP,
-        maxGroupHP,
-        creatureCount: Number(flags.creatureCount) || 0,
-        hpPerCreature
-    });
-    const displayName = formatGroupName(flags.sourceActorName || actor.name, remainingCount);
+    const creatureFlags = getCreatureFlags(getMobCreatures(actor));
+    const { currentGroupHP, maxGroupHP, remainingCount } = creatureFlags;
+    const sourceActorName = flags.sourceActorName || actor.name;
+    let customName = flags.customName ?? "";
+    const label = flags.label || getNextMobLabel(sourceActorName);
+    let displayName = getMobDisplayName({ customName, sourceActorName, label }, remainingCount);
 
     const updates = {};
-    if (currentGroupHP !== Number(flags.currentGroupHP))
+    if (label !== flags.label) updates[`flags.${FLAG_SCOPE}.label`] = label;
+    if (changed.name !== undefined && changed.name !== displayName)
     {
-        updates[`flags.${FLAG_SCOPE}.currentGroupHP`] = currentGroupHP;
+        // The GM renamed the mob on its sheet or in the sidebar.
+        customName = parseCustomName(changed.name, sourceActorName, label);
+        displayName = getMobDisplayName({ customName, sourceActorName, label }, remainingCount);
+        updates[`flags.${FLAG_SCOPE}.customName`] = customName;
     }
-    if (maxGroupHP !== Number(flags.maxGroupHP))
+    for (const [key, value] of Object.entries(creatureFlags))
     {
-        updates[`flags.${FLAG_SCOPE}.maxGroupHP`] = maxGroupHP;
-    }
-    if (remainingCount !== Number(flags.remainingCount))
-    {
-        updates[`flags.${FLAG_SCOPE}.remainingCount`] = remainingCount;
+        if (JSON.stringify(value) !== JSON.stringify(flags[key])) updates[`flags.${FLAG_SCOPE}.${key}`] = value;
     }
     if (actor.name !== displayName)
     {
@@ -55,6 +65,16 @@ export async function syncGroupActor(actor)
     }
 
     await syncActiveTokens(actor, displayName, currentGroupHP <= 0);
+}
+
+/** Give a creature's tokens its own name once it is no longer a mob. */
+export async function syncSingleCreature(actor)
+{
+    for (const token of actor.getActiveTokens?.() ?? [])
+    {
+        const tokenDocument = token.document ?? token;
+        if (tokenDocument.name !== actor.name) await tokenDocument.update({ name: actor.name }, { [UPDATE_GUARD]: true });
+    }
 }
 
 async function syncActiveTokens(actor, displayName, isDefeated)
@@ -91,7 +111,7 @@ async function syncActiveTokens(actor, displayName, isDefeated)
             }
             else
             {
-                // Only clear or restore overlays that mob-tokens previously replaced.
+                // Only clear or restore overlays that rally previously replaced.
                 if (currentOverlay === defeatedIcon)
                 {
                     tokenUpdates.overlayEffect = savedOverlay || null;
@@ -107,8 +127,6 @@ async function syncActiveTokens(actor, displayName, isDefeated)
         {
             await tokenDocument.update(tokenUpdates, { [UPDATE_GUARD]: true });
         }
-
-        renderTokenCountBadge(tokenDocument.object ?? token);
 
         const combatant = token.combatant ?? tokenDocument.combatant;
         if (combatant && combatant.defeated !== isDefeated)

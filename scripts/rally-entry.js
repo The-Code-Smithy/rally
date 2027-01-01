@@ -1,5 +1,6 @@
 import { FLAG_SCOPE, MODULE_ID, UPDATE_GUARD } from "./core/constants.js";
-import { getActorFolderFromDirectoryLi, getActorFromDirectoryLi, isGroupActor, isMobGroupActor } from "./actors/group-model.js";
+import { isActiveGM } from "./core/helpers.js";
+import { getActorFolderFromDirectoryLi, getActorFromDirectoryLi, isGroupActor, isMobGroupActor, isSingleCreature } from "./actors/group-model.js";
 import
 {
     injectTokenHudGroupAction,
@@ -8,13 +9,17 @@ import
     injectGroupPanel,
     openCreateGroupDialog,
     refreshOpenGroupPanels,
+    removeGroupPanel,
     showQuickStartPrompt,
     wireGroupPanelActions
 } from "./ui/group-ui.js";
-import { syncGroupActor } from "./actors/group-sync.js";
-import { removeTokenCountBadge, renderTokenCountBadge } from "./actors/actor-badge.js";
+import { syncGroupActor, syncSingleCreature } from "./actors/group-sync.js";
+import { refreshTokenCountBadges, removeTokenCountBadge, renderTokenCountBadge } from "./actors/actor-badge.js";
 import { ensureUniqueGroupActorToken } from "./actors/group-token-isolation.js";
+import { getGroupFolder, isRallyActor } from "./actors/group-library.js";
+import { openCleanupDialog } from "./ui/group-ui-cleanup.js";
 import { getSystemAdapter } from "./systems/system-adapter.js";
+import { migrateFromMobTokens } from "./core/migration.js";
 import { t } from "./core/text.js";
 
 Hooks.once("init", () =>
@@ -41,8 +46,8 @@ Hooks.once("init", () =>
     });
 
     game.settings.register(MODULE_ID, "welcomePromptSeen", {
-        name: "Mob Tokens Welcome Prompt Seen",
-        hint: "Tracks whether the world has already shown the Mob Tokens quick-start prompt.",
+        name: "Rally Welcome Prompt Seen",
+        hint: "Tracks whether the world has already shown the Rally quick-start prompt.",
         scope: "world",
         config: false,
         type: Boolean,
@@ -50,8 +55,17 @@ Hooks.once("init", () =>
     });
 
     game.settings.register(MODULE_ID, "moraleSettingInitialized", {
-        name: "Mob Tokens Morale Setting Initialized",
+        name: "Rally Morale Setting Initialized",
         hint: "Tracks whether morale default has been initialized for this world.",
+        scope: "world",
+        config: false,
+        type: Boolean,
+        default: false
+    });
+
+    game.settings.register(MODULE_ID, "legacyMigrated", {
+        name: "Rally Migrated From Mob Tokens",
+        hint: "Tracks whether data from the former Mob Tokens module has been copied over.",
         scope: "world",
         config: false,
         type: Boolean,
@@ -61,9 +75,12 @@ Hooks.once("init", () =>
 
 Hooks.once("ready", async () =>
 {
-    if (!game.user?.isGM) return;
+    // One GM client handles world setup, so two GMs can't run the migration at once.
+    if (!isActiveGM()) return;
 
+    await migrateFromMobTokens();
     await ensureMoraleSettingInitialized();
+    await labelExistingMobs();
 
     const welcomePromptSeen = game.settings.get(MODULE_ID, "welcomePromptSeen");
     if (welcomePromptSeen) return;
@@ -71,6 +88,15 @@ Hooks.once("ready", async () =>
     await game.settings.set(MODULE_ID, "welcomePromptSeen", true);
     await showQuickStartPrompt();
 });
+
+/** Give mobs made before letters existed one, keeping any name the GM chose. */
+async function labelExistingMobs()
+{
+    for (const actor of Array.from(game.actors.values()))
+    {
+        if (isMobGroupActor(actor) && !actor.flags[FLAG_SCOPE].label) await syncGroupActor(actor, { name: actor.name });
+    }
+}
 
 async function ensureMoraleSettingInitialized()
 {
@@ -103,21 +129,35 @@ Hooks.on("getFolderContextOptions", (app, entryOptions) =>
     addActorFolderContextEntries(entryOptions);
 });
 
-Hooks.on("updateActor", async (actor, _changed, options) =>
+Hooks.on("updateActor", async (actor, changed, options) =>
 {
-    if (options?.[UPDATE_GUARD]) return;
-    if (!isGroupActor(actor)) return;
-    if (isMobGroupActor(actor))
+    const isSingle = isSingleCreature(actor);
+    if (!isSingle && !isGroupActor(actor)) return;
+
+    // Every client redraws. Only the active GM's client changes data, so morale is rolled once.
+    refreshTokenCountBadges(actor);
+    if (!isSingle) refreshOpenGroupPanels(actor);
+    if (options?.[UPDATE_GUARD] || !isActiveGM()) return;
+
+    if (isSingle)
     {
-        await syncGroupActor(actor);
+        const justBecameSingle = changed.flags?.[FLAG_SCOPE]?.creatureCount !== undefined;
+        if (justBecameSingle) await syncSingleCreature(actor);
+        return;
     }
-    refreshOpenGroupPanels(actor);
+    if (isMobGroupActor(actor)) await syncGroupActor(actor, changed);
 });
 
 Hooks.on("renderActorSheetV2", async (app, element) =>
 {
     const actor = app.actor ?? app.document;
-    if (!(actor instanceof Actor) || !isGroupActor(actor)) return;
+    if (!(actor instanceof Actor)) return;
+    if (!isGroupActor(actor))
+    {
+        // An open sheet keeps its old panel when a mob becomes a single creature.
+        removeGroupPanel(element);
+        return;
+    }
     await injectGroupPanel(actor, element);
     wireGroupPanelActions(actor, element);
 });
@@ -157,8 +197,9 @@ Hooks.on("createToken", async (tokenDocument, options, userId) =>
 function addActorContextEntries(entryOptions)
 {
     if (!Array.isArray(entryOptions)) return;
+    addCleanupEntry(entryOptions, (li) => isRallyActor(getActorFromDirectoryLi(li)));
 
-    const createLabel = t("MOBTOKENS.ContextCreateGroup");
+    const createLabel = t("RALLY.ContextCreateGroup");
     if (!entryOptions.some((entry) => entry.label === createLabel || entry.name === createLabel))
     {
         entryOptions.push({
@@ -176,7 +217,7 @@ function addActorContextEntries(entryOptions)
                 const actor = getActorFromDirectoryLi(li);
                 if (!(actor instanceof Actor))
                 {
-                    ui.notifications?.error(t("MOBTOKENS.Errors.ActorNotFound"));
+                    ui.notifications?.error(t("RALLY.Errors.ActorNotFound"));
                     return;
                 }
 
@@ -185,7 +226,7 @@ function addActorContextEntries(entryOptions)
         });
     }
 
-    const splitLabel = t("MOBTOKENS.ContextSplitGroup");
+    const splitLabel = t("RALLY.ContextSplitGroup");
     if (!entryOptions.some((entry) => entry.label === splitLabel || entry.name === splitLabel))
     {
         entryOptions.push({
@@ -205,7 +246,7 @@ function addActorContextEntries(entryOptions)
                 const actor = getActorFromDirectoryLi(li);
                 if (!(actor instanceof Actor))
                 {
-                    ui.notifications?.error(t("MOBTOKENS.Errors.ActorNotFound"));
+                    ui.notifications?.error(t("RALLY.Errors.ActorNotFound"));
                     return;
                 }
 
@@ -214,7 +255,7 @@ function addActorContextEntries(entryOptions)
         });
     }
 
-    const createPartyLabel = t("MOBTOKENS.ContextCreatePartyGroup");
+    const createPartyLabel = t("RALLY.ContextCreatePartyGroup");
     if (!entryOptions.some((entry) => entry.label === createPartyLabel || entry.name === createPartyLabel))
     {
         entryOptions.push({
@@ -235,11 +276,28 @@ function addActorContextEntries(entryOptions)
     }
 }
 
+function addCleanupEntry(entryOptions, isVisible)
+{
+    const label = t("RALLY.ContextCleanUp");
+    if (entryOptions.some((entry) => entry.label === label || entry.name === label)) return;
+    entryOptions.push({
+        label,
+        icon: "<i class=\"fas fa-broom\"></i>",
+        visible: (li) => Boolean(game.user?.isGM) && isVisible(li),
+        onClick: () => openCleanupDialog()
+    });
+}
+
 function addActorFolderContextEntries(entryOptions)
 {
     if (!Array.isArray(entryOptions)) return;
+    addCleanupEntry(entryOptions, (li) =>
+    {
+        const folder = getActorFolderFromDirectoryLi(li);
+        return Boolean(folder) && folder.id === getGroupFolder()?.id;
+    });
 
-    const createPartyFromFolderLabel = t("MOBTOKENS.ContextCreatePartyGroupFromFolder");
+    const createPartyFromFolderLabel = t("RALLY.ContextCreatePartyGroupFromFolder");
     if (entryOptions.some((entry) => entry.label === createPartyFromFolderLabel || entry.name === createPartyFromFolderLabel)) return;
 
     entryOptions.push({
@@ -262,7 +320,7 @@ function addActorFolderContextEntries(entryOptions)
             const folder = getActorFolderFromDirectoryLi(li);
             if (!folder)
             {
-                ui.notifications?.error(t("MOBTOKENS.Errors.ActorNotFound"));
+                ui.notifications?.error(t("RALLY.Errors.ActorNotFound"));
                 return;
             }
 
@@ -274,7 +332,7 @@ function addActorFolderContextEntries(entryOptions)
 
             if (actorsInFolder.length < 2)
             {
-                ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidPartyActorSelectionCount"));
+                ui.notifications?.warn(t("RALLY.Errors.InvalidPartyActorSelectionCount"));
                 return;
             }
 

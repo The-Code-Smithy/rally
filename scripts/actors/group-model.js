@@ -1,6 +1,6 @@
-import { FLAG_SCOPE, GROUP_MODE_MOB, GROUP_MODE_PARTY_PROXY, HP_PATH_CANDIDATES, MORALE_PATH_CANDIDATES } from "../core/constants.js";
-import { clampNumber } from "../core/helpers.js";
+import { FLAG_SCOPE, GROUP_MODE_MOB, GROUP_MODE_PARTY_PROXY, HP_PATH_CANDIDATES, MODULE_ID } from "../core/constants.js";
 import { getSystemAdapter } from "../systems/system-adapter.js";
+import { parseHitDice, resolveMoraleCheck } from "./morale-rules.js";
 
 export function getActorFromDirectoryLi(li)
 {
@@ -68,9 +68,23 @@ export function getGroupFlags(actor)
     return actor.flags?.[FLAG_SCOPE] ?? {};
 }
 
+/** True for a working mob or party. A mob of one creature behaves as a normal actor. */
 export function isGroupActor(actor)
 {
-    return Boolean(getGroupFlags(actor).isGroupActor);
+    return Boolean(getGroupFlags(actor).isGroupActor) && !isSingleCreature(actor);
+}
+
+/** True for one creature that was split off from a mob, or is all that a GM left in it. */
+export function isSingleCreature(actor)
+{
+    const flags = getGroupFlags(actor);
+    return Boolean(flags.isGroupActor) && getGroupMode(actor) === GROUP_MODE_MOB && Number(flags.creatureCount) === 1;
+}
+
+/** The actor a mob or single creature was made from, so matching creatures can be grouped again. */
+export function getSourceActorId(actor)
+{
+    return String(getGroupFlags(actor).sourceActorId ?? actor.id ?? "");
 }
 
 export function getGroupMode(actor)
@@ -95,22 +109,30 @@ export function formatGroupName(sourceActorName, remainingCount)
     return `${sourceActorName} x${remainingCount}`;
 }
 
-export function calculateRemainingCount({ currentHP, maxGroupHP, creatureCount, hpPerCreature })
+const COUNT_SUFFIX = /\s+x\d+$/i;
+
+/** The name a GM chose for a mob, or "" when it is just the creature's name, with or without its letter and count. */
+export function parseCustomName(name, sourceActorName, label = "")
 {
-    if (currentHP <= 0) return 0;
-
-    const derivedHPPerCreature = creatureCount > 0 ? (maxGroupHP / creatureCount) : 0;
-    const effectiveHPPerCreature = derivedHPPerCreature > 0 ? derivedHPPerCreature : hpPerCreature;
-    if (effectiveHPPerCreature <= 0) return 0;
-
-    return Math.ceil(currentHP / effectiveHPPerCreature);
+    const trimmed = String(name ?? "").trim();
+    const baseName = trimmed.replace(COUNT_SUFFIX, "");
+    const sourceName = String(sourceActorName ?? "").trim();
+    return ["", sourceName, `${sourceName} ${label}`].includes(baseName) ? "" : trimmed;
 }
 
-export function clampHP(value, max)
+/** Custom names stay as typed. If one ends in a count, such as "Raiders x5", the count is kept current. */
+export function getMobDisplayName({ customName, sourceActorName, label, creatureCount }, remainingCount)
 {
-    const numericValue = Number(value) || 0;
-    const numericMax = Math.max(Number(max) || 0, 0);
-    return Math.min(Math.max(numericValue, 0), numericMax);
+    if (creatureCount === 1) return (customName || sourceActorName).replace(COUNT_SUFFIX, "");
+    if (!customName) return formatGroupName(label ? `${sourceActorName} ${label}` : sourceActorName, remainingCount);
+    return customName.replace(COUNT_SUFFIX, ` x${remainingCount}`);
+}
+
+/** Tell apart several mobs made with one custom name. Names that carry a count are left alone. */
+export function numberCustomName(customName, index)
+{
+    if (!customName || index < 1 || COUNT_SUFFIX.test(customName)) return customName;
+    return `${customName} (${index + 1})`;
 }
 
 export function getHitPointPaths(systemData)
@@ -185,25 +207,45 @@ export function applyHPUpdate(target, hpPaths, current, max)
 export function getDefaultHPPerCreature(actor)
 {
     const hpState = getActorHPState(actor);
-    return Math.max(hpState.max || hpState.current || 1, 1);
+    return Math.max(hpState.max || hpState.current || getAverageRolledHP(actor), 1);
 }
 
-export function getMoraleTarget(actor)
+/** Average of the actor's HP formula, for monsters whose HP isn't rolled until a token is placed. */
+function getAverageRolledHP(actor)
 {
-    const adapterPaths = getSystemAdapter().moralePathCandidates;
-    const moralePaths = Array.isArray(adapterPaths) && adapterPaths.length > 0
-        ? adapterPaths
-        : MORALE_PATH_CANDIDATES;
+    const formula = getSystemAdapter().getHPFormula(actor);
+    if (!formula) return 0;
 
-    for (const path of moralePaths)
+    try
+    {
+        const lowest = new Roll(formula).evaluateSync({ minimize: true }).total;
+        const highest = new Roll(formula).evaluateSync({ maximize: true }).total;
+        return Math.floor((lowest + highest) / 2) || 0;
+    }
+    catch (error)
+    {
+        console.warn(`${MODULE_ID} | Could not read HP formula "${formula}" for ${actor.name}`, error);
+        return 0;
+    }
+}
+
+export function getMoraleCheck(actor)
+{
+    const adapter = getSystemAdapter();
+    return resolveMoraleCheck(getStoredMorale(actor, adapter.moralePathCandidates), {
+        hitDice: parseHitDice(adapter.hitDicePath ? foundry.utils.getProperty(actor, adapter.hitDicePath) : null),
+        percentileByDefault: adapter.percentileMorale,
+        lowScoreFormula: adapter.lowMoraleFormula
+    });
+}
+
+function getStoredMorale(actor, paths)
+{
+    for (const path of paths)
     {
         const value = foundry.utils.getProperty(actor, path);
-        const numericValue = Number(value);
-        if (Number.isFinite(numericValue))
-        {
-            return clampNumber(numericValue, 2, 12);
-        }
+        if (typeof value === "string" || typeof value === "number") return value;
     }
 
-    return 7;
+    return null;
 }

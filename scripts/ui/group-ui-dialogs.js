@@ -1,22 +1,29 @@
 import { clampNumber, getInputValue } from "../core/helpers.js";
-import { formatGroupName, getDefaultHPPerCreature, getGroupFlags, isGroupActor } from "../actors/group-model.js";
+import { formatGroupName, getDefaultHPPerCreature, getGroupFlags, isGroupActor, parseCustomName } from "../actors/group-model.js";
+import { getNextMobLabel } from "../actors/group-library.js";
+import { buildCreatures, systemRollsHP } from "../actors/mob-hp.js";
+import { getSystemAdapter } from "../systems/system-adapter.js";
 import { createPartyProxyGroupFromActors } from "../actors/pc-group.js";
 import { t, tf } from "../core/text.js";
-import { getActorFolderOptions, getCreateDialogStatConfig, getFolderIdFromInput, parseOptionalNumericInput, parseSplitCounts, suggestSplitCounts } from "./group-ui-data-utils.js";
-import { getDialogContentRoot, getNamedInput, isCheckboxChecked, isLikelyPlayerCharacter, openDialogCompat, renderActorGrouperTemplate } from "./group-ui-dialog-utils.js";
+import { getActorFolderOptions, getCreateDialogStatConfig, parseOptionalNumericInput, parseSplitCounts, resolveFolderChoice, suggestSplitCounts, validateCreatureInputs } from "./group-ui-data-utils.js";
+import { getDialogContentRoot, getNamedInput, isCheckboxChecked, isLikelyPlayerCharacter, openDialogCompat, renderRallyTemplate } from "./group-ui-dialog-utils.js";
 import { createGroupActor, splitGroupActor } from "./group-ui-actors.js";
 
 export async function openCreateGroupDialog(actor)
 {
     const defaultHP = getDefaultHPPerCreature(actor);
-    const defaultName = formatGroupName(actor.name, 1);
-    const defaultFolderId = actor.folder?.id ?? "";
-    const folderOptions = getActorFolderOptions(defaultFolderId);
+    const hpFormula = getSystemAdapter().getHPFormula(actor);
+    const label = getNextMobLabel(actor.name);
+    const labelledName = `${actor.name} ${label}`;
+    const defaultName = formatGroupName(labelledName, 2);
+    const folderOptions = getActorFolderOptions();
     const createStats = getCreateDialogStatConfig(actor);
-    const content = await renderActorGrouperTemplate("dialog-create-group", {
+    const content = await renderRallyTemplate("dialog-create-group", {
         sourceActorName: actor.name,
         defaultGroupName: defaultName,
-        defaultHP,
+        defaultHP: systemRollsHP(actor) ? "" : defaultHP,
+        hpRequired: !hpFormula,
+        hpNote: hpFormula ? tf("RALLY.DialogHPRollNote", { formula: hpFormula }) : "",
         folderOptions,
         showMoraleField: createStats.showMoraleField,
         defaultMorale: createStats.defaultMorale,
@@ -25,18 +32,19 @@ export async function openCreateGroupDialog(actor)
     });
 
     return openDialogCompat({
-        title: t("MOBTOKENS.ContextCreateGroup"),
+        title: t("RALLY.ContextCreateGroup"),
         content,
         buttons: {
             create: {
                 icon: "<i class=\"fas fa-check\"></i>",
-                label: t("MOBTOKENS.ButtonCreate"),
+                label: t("RALLY.ButtonCreate"),
                 callback: async (html) =>
                 {
                     const groupName = String(getInputValue(html, "groupName") ?? "").trim();
-                    const folderId = getFolderIdFromInput(getInputValue(html, "targetFolder"));
                     const creatureCount = Number(getInputValue(html, "creatureCount"));
-                    const hpPerCreature = Number(getInputValue(html, "hpPerCreature"));
+                    const typedHP = parseOptionalNumericInput(getInputValue(html, "hpPerCreature"));
+                    const hpPerCreature = typedHP ?? (hpFormula ? null : defaultHP);
+                    if (!validateCreatureInputs(creatureCount, hpPerCreature)) return;
                     const moraleValue = createStats.showMoraleField
                         ? parseOptionalNumericInput(getInputValue(html, "morale"))
                         : null;
@@ -44,11 +52,12 @@ export async function openCreateGroupDialog(actor)
                         ? parseOptionalNumericInput(getInputValue(html, "armorClass"))
                         : null;
 
+                    const creatures = await buildCreatures([], { count: creatureCount, hpPerCreature, sourceActor: actor });
                     await createGroupActor(actor, {
-                        groupName,
-                        folderId,
-                        creatureCount,
-                        hpPerCreature,
+                        groupName: parseCustomName(groupName, actor.name, label),
+                        folderId: await resolveFolderChoice(getInputValue(html, "targetFolder")),
+                        creatures,
+                        hpRolled: hpPerCreature === null,
                         moralePath: createStats.moralePath,
                         moraleValue,
                         armorClassPath: createStats.armorClassPath,
@@ -58,7 +67,7 @@ export async function openCreateGroupDialog(actor)
             },
             cancel: {
                 icon: "<i class=\"fas fa-times\"></i>",
-                label: t("MOBTOKENS.ButtonCancel")
+                label: t("RALLY.ButtonCancel")
             }
         },
         default: "create",
@@ -79,7 +88,7 @@ export async function openCreateGroupDialog(actor)
             {
                 if (nameDirty) return;
                 const count = Math.max(Number(countInput.value) || 1, 1);
-                nameInput.value = formatGroupName(actor.name, count);
+                nameInput.value = formatGroupName(labelledName, count);
             });
 
             countInput.focus();
@@ -102,7 +111,7 @@ export async function openCreatePartyGroupFromActorsDialog(seedActor = null, pre
 
     if (allActors.length < 2)
     {
-        ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidPartyActorSelectionCount"));
+        ui.notifications?.warn(t("RALLY.Errors.InvalidPartyActorSelectionCount"));
         return null;
     }
 
@@ -116,10 +125,10 @@ export async function openCreatePartyGroupFromActorsDialog(seedActor = null, pre
         const shouldCheck = preselectedSet.has(String(actor.id ?? "")) || seedActor?.id === actor.id;
         const checked = shouldCheck ? " checked" : "";
         return `
-            <label class="mob-tokens-party-actor-option" data-ag="party-actor-option" data-actor-name="${foundry.utils.escapeHTML(actorName.toLowerCase())}" data-actor-type="${escapedType.toLowerCase()}" data-actor-is-pc="${isPlayerCharacter ? "1" : "0"}" data-actor-is-npc="${isNonPlayerCharacter ? "1" : "0"}">
+            <label class="rally-party-actor-option" data-ag="party-actor-option" data-actor-name="${foundry.utils.escapeHTML(actorName.toLowerCase())}" data-actor-type="${escapedType.toLowerCase()}" data-actor-is-pc="${isPlayerCharacter ? "1" : "0"}" data-actor-is-npc="${isNonPlayerCharacter ? "1" : "0"}">
                 <input type="checkbox" name="memberActorIds" value="${actor.id}"${checked}>
-                <span class="mob-tokens-party-actor-name">${escapedName}</span>
-                <small class="mob-tokens-party-actor-type">(${escapedType || "actor"})</small>
+                <span class="rally-party-actor-name">${escapedName}</span>
+                <small class="rally-party-actor-type">(${escapedType || "actor"})</small>
             </label>
         `;
     }).join("");
@@ -129,49 +138,49 @@ export async function openCreatePartyGroupFromActorsDialog(seedActor = null, pre
         const isSelected = preselectedSet.has(String(actor.id ?? "")) || seedActor?.id === actor.id;
         return isSelected ? count + 1 : count;
     }, 0);
-    const defaultGroupName = tf("MOBTOKENS.DialogPartyGroupDefaultName", {
+    const defaultGroupName = tf("RALLY.DialogPartyGroupDefaultName", {
         count: Math.max(defaultSelectedCount, 2)
     });
 
     const content = `
-        <form class="mob-tokens-dialog mob-tokens-token-dialog mob-tokens-party-actors-dialog">
+        <form class="rally-dialog rally-token-dialog rally-party-actors-dialog">
             <div class="form-group">
-                <label>${t("MOBTOKENS.DialogGroupName")}</label>
+                <label>${t("RALLY.DialogGroupName")}</label>
                 <input data-ag="create-party-group-name" type="text" name="groupName" value="${foundry.utils.escapeHTML(defaultGroupName)}" required>
             </div>
             <div class="form-group">
-                <label>${t("MOBTOKENS.DialogPartyActorSearch")}</label>
-                <input data-ag="party-actor-filter" type="text" autocomplete="off" placeholder="${foundry.utils.escapeHTML(t("MOBTOKENS.DialogPartyActorSearchPlaceholder"))}">
+                <label>${t("RALLY.DialogPartyActorSearch")}</label>
+                <input data-ag="party-actor-filter" type="text" autocomplete="off" placeholder="${foundry.utils.escapeHTML(t("RALLY.DialogPartyActorSearchPlaceholder"))}">
             </div>
-            <div class="form-group mob-tokens-checkbox-group mob-tokens-party-filter-options">
+            <div class="form-group rally-checkbox-group rally-party-filter-options">
                 <label>
                     <input data-ag="party-filter-pc" type="checkbox" name="showOnlyPlayerCharacters">
-                    ${t("MOBTOKENS.DialogPartyFilterOnlyPlayerCharacters")}
+                    ${t("RALLY.DialogPartyFilterOnlyPlayerCharacters")}
                 </label>
                 <label>
                     <input data-ag="party-filter-npc" type="checkbox" name="showOnlyNonPlayerCharacters">
-                    ${t("MOBTOKENS.DialogPartyFilterOnlyNonPlayerCharacters")}
+                    ${t("RALLY.DialogPartyFilterOnlyNonPlayerCharacters")}
                 </label>
             </div>
-            <div class="form-group mob-tokens-checkbox-group">
+            <div class="form-group rally-checkbox-group">
                 <label>
                     <input data-ag="create-party-place-token" type="checkbox" name="placeTokenOnScene">
-                    ${t("MOBTOKENS.DialogPlacePartyTokenOnScene")}
+                    ${t("RALLY.DialogPlacePartyTokenOnScene")}
                 </label>
             </div>
-            <div class="mob-tokens-party-actor-list" data-ag="party-actor-list">
+            <div class="rally-party-actor-list" data-ag="party-actor-list">
                 ${actorRows}
             </div>
         </form>
     `;
 
     return openDialogCompat({
-        title: t("MOBTOKENS.ContextCreatePartyGroup"),
+        title: t("RALLY.ContextCreatePartyGroup"),
         content,
         buttons: {
             create: {
                 icon: "<i class=\"fas fa-check\"></i>",
-                label: t("MOBTOKENS.ButtonCreate"),
+                label: t("RALLY.ButtonCreate"),
                 callback: async (html) =>
                 {
                     const groupName = String(getInputValue(html, "groupName") ?? "").trim();
@@ -187,7 +196,7 @@ export async function openCreatePartyGroupFromActorsDialog(seedActor = null, pre
 
                     if (selectedActors.length < 2)
                     {
-                        ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidPartyActorSelectionCount"));
+                        ui.notifications?.warn(t("RALLY.Errors.InvalidPartyActorSelectionCount"));
                         return;
                     }
 
@@ -199,7 +208,7 @@ export async function openCreatePartyGroupFromActorsDialog(seedActor = null, pre
             },
             cancel: {
                 icon: "<i class=\"fas fa-times\"></i>",
-                label: t("MOBTOKENS.ButtonCancel")
+                label: t("RALLY.ButtonCancel")
             }
         },
         default: "create",
@@ -252,14 +261,14 @@ export async function openSplitGroupDialog(groupActor, options = {})
     const totalCount = Math.max(Number(flags.remainingCount) || 0, 0);
     if (totalCount <= 1)
     {
-        ui.notifications?.warn(t("MOBTOKENS.Errors.InvalidSplitGroupCount"));
+        ui.notifications?.warn(t("RALLY.Errors.InvalidSplitGroupCount"));
         return null;
     }
 
     const defaultGroups = 2;
     const defaultCounts = suggestSplitCounts(totalCount, defaultGroups);
-    const splitCountsHint = tf("MOBTOKENS.DialogSplitCountsHint", { total: totalCount });
-    const content = await renderActorGrouperTemplate("dialog-split-group", {
+    const splitCountsHint = tf("RALLY.DialogSplitCountsHint", { total: totalCount, example: defaultCounts });
+    const content = await renderRallyTemplate("dialog-split-group", {
         sourceActorName: groupActor.name,
         totalCount,
         defaultGroups,
@@ -268,12 +277,12 @@ export async function openSplitGroupDialog(groupActor, options = {})
     });
 
     return openDialogCompat({
-        title: t("MOBTOKENS.ContextSplitGroup"),
+        title: t("RALLY.ContextSplitGroup"),
         content,
         buttons: {
             split: {
                 icon: "<i class=\"fas fa-code-branch\"></i>",
-                label: t("MOBTOKENS.ButtonSplit"),
+                label: t("RALLY.ButtonSplit"),
                 callback: async (html) =>
                 {
                     const splitGroupCount = Number(getInputValue(html, "splitGroupCount"));
@@ -286,24 +295,24 @@ export async function openSplitGroupDialog(groupActor, options = {})
 
                     if (!Number.isInteger(expectedGroupCount) || expectedGroupCount < 2 || expectedGroupCount > totalCount)
                     {
-                        ui.notifications?.error(t("MOBTOKENS.Errors.InvalidSplitGroupCount"));
+                        ui.notifications?.error(t("RALLY.Errors.InvalidSplitGroupCount"));
                         return;
                     }
                     if (!splitCounts.every((value) => Number.isInteger(value) && value > 0))
                     {
-                        ui.notifications?.error(t("MOBTOKENS.Errors.InvalidSplitCountsFormat"));
+                        ui.notifications?.error(t("RALLY.Errors.InvalidSplitCountsFormat"));
                         return;
                     }
                     if (splitCounts.length !== expectedGroupCount)
                     {
-                        ui.notifications?.error(t("MOBTOKENS.Errors.InvalidSplitCountsLength"));
+                        ui.notifications?.error(t("RALLY.Errors.InvalidSplitCountsLength"));
                         return;
                     }
 
                     const totalRequested = splitCounts.reduce((sum, value) => sum + value, 0);
                     if (totalRequested !== totalCount)
                     {
-                        ui.notifications?.error(tf("MOBTOKENS.Errors.InvalidSplitCountsTotal", {
+                        ui.notifications?.error(tf("RALLY.Errors.InvalidSplitCountsTotal", {
                             total: totalCount
                         }));
                         return;
@@ -314,7 +323,7 @@ export async function openSplitGroupDialog(groupActor, options = {})
             },
             cancel: {
                 icon: "<i class=\"fas fa-times\"></i>",
-                label: t("MOBTOKENS.ButtonCancel")
+                label: t("RALLY.ButtonCancel")
             }
         },
         default: "split",
@@ -369,20 +378,20 @@ export async function openSplitGroupDialog(groupActor, options = {})
 
 export async function showQuickStartPrompt()
 {
-    const content = await renderActorGrouperTemplate("help-quick-start-prompt");
+    const content = await renderRallyTemplate("help-quick-start-prompt");
 
     openDialogCompat({
-        title: t("MOBTOKENS.HelpPromptTitle"),
+        title: t("RALLY.HelpPromptTitle"),
         content,
         buttons: {
             show: {
                 icon: "<i class=\"fas fa-book-open\"></i>",
-                label: t("MOBTOKENS.HelpPromptShow"),
+                label: t("RALLY.HelpPromptShow"),
                 callback: async () => showQuickStartGuide()
             },
             close: {
                 icon: "<i class=\"fas fa-check\"></i>",
-                label: t("MOBTOKENS.HelpPromptDismiss")
+                label: t("RALLY.HelpPromptDismiss")
             }
         },
         default: "show"
@@ -391,15 +400,15 @@ export async function showQuickStartPrompt()
 
 export async function showQuickStartGuide()
 {
-    const content = await renderActorGrouperTemplate("help-quick-start-guide");
+    const content = await renderRallyTemplate("help-quick-start-guide");
 
     openDialogCompat({
-        title: t("MOBTOKENS.HelpGuideTitle"),
+        title: t("RALLY.HelpGuideTitle"),
         content,
         buttons: {
             close: {
                 icon: "<i class=\"fas fa-check\"></i>",
-                label: t("MOBTOKENS.ButtonClose")
+                label: t("RALLY.ButtonClose")
             }
         },
         default: "close"
