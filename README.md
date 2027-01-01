@@ -6,7 +6,7 @@ Rally is a Foundry VTT v14 module that lets a GM represent multiple identical cr
 
 ## Highlights
 
-- Create a mob token from any existing actor in the Actor Directory.
+- Create a mob from any existing actor in the Actor Directory.
 - Create movement-only Party Proxy groups from selected player actors.
 - Create Party Proxy groups from an Actor Directory searchable picker.
 - Add creatures to mob groups directly from the group sheet via drag and drop.
@@ -31,16 +31,6 @@ Rally is a Foundry VTT v14 module that lets a GM represent multiple identical cr
 1. Copy this module into your Foundry `Data/modules` directory.
 2. Enable **Rally** in your world.
 3. Make sure the GM account has permission to create actors.
-
-### Upgrading From Mob Tokens
-
-Rally is the new name for Mob Tokens. Foundry treats it as a separate module, so:
-
-1. Back up your world.
-2. Install Rally, then disable Mob Tokens and enable Rally.
-3. Load the world as a GM. Groups in the Actor Directory, their tokens and your settings are copied over once.
-
-The old data is left in place. Group actors stored in compendiums are not converted.
 
 ## Usage
 
@@ -74,7 +64,7 @@ Party Proxy groups are intended for movement and member organization workflows. 
 
 ## Stored Data
 
-Mob token actors store their metadata in actor flags under `flags.rally`.
+Group actors store their metadata in actor flags under `flags.rally`.
 
 Tracked values:
 
@@ -142,7 +132,7 @@ Tracked values:
 
 Included in this version:
 
-- Mob token creation from any actor in the directory
+- Mob creation from any actor in the directory
 - Mob creation from selected tokens with multi-result counts
 - Mob splitting with explicit subgroup counts
 - Mob splitting into individual creatures
@@ -171,7 +161,7 @@ Not included in this version:
 
 ## Notes
 
-- For best results, place linked tokens from the generated mob token actor.
+- For best results, place linked tokens from the generated mob actor.
 - The module updates the actor name to match the current remaining count so the combat tracker and linked tokens stay aligned.
 - Defeated state sync now mirrors the defeated overlay outside combat while preserving any prior non-defeated overlay for restoration.
 - Group count badge placement/layering is tuned to avoid obscuring stacked token status effect icons.
@@ -229,7 +219,7 @@ Key variables:
 - Create a group and split it 4,3.
 - Split using explicit counts and verify resulting actors.
 - Split into individual creatures.
-- Verify regroup HUD button appears for selected mob token actors.
+- Verify regroup HUD button appears for selected mobs.
 - Create Party Proxy groups from Actor Directory with searchable actor picker.
 - Verify Actor Folder context action visibility rules for Party Group creation.
 - Add party members via party-panel drag and drop without opening unintended actor sheets.

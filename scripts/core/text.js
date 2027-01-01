@@ -102,8 +102,6 @@ const TEXT = {
     "RALLY.Notifications.GroupSplit": "Split {name} into {count} groups.",
     "RALLY.Notifications.PartyGroupSplit": "Split party proxy into {count} member tokens.",
     "RALLY.Notifications.MoraleReset": "Reset morale state for {name}.",
-    "RALLY.Migration.DisableLegacy": "Rally replaces Mob Tokens. Disable the Mob Tokens module and reload to move your existing groups to Rally.",
-    "RALLY.Migration.Complete": "Rally moved {count} group actor(s) over from Mob Tokens.",
     "RALLY.Errors.ActorNotFound": "Could not find the selected actor.",
     "RALLY.Errors.TokenNotFound": "Could not find the selected token.",
     "RALLY.Errors.NoActiveScene": "No active scene is available for token replacement.",

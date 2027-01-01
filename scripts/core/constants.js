@@ -1,7 +1,5 @@
 export const MODULE_ID = "rally";
 export const FLAG_SCOPE = "rally";
-// Former module ID, read only when migrating old worlds.
-export const LEGACY_MODULE_ID = "mob-tokens";
 export const UPDATE_GUARD = `${MODULE_ID}.syncing`;
 export const BADGE_KEY = `${MODULE_ID}.badge`;
 export const GROUP_MODE_MOB = "mob";
