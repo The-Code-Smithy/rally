@@ -41,7 +41,7 @@ async function loginToFoundry(page)
             await selectBestOption(worldSelect, world);
         }
 
-        const userSelect = joinForm.locator('select[name="userid"], select[name="user"], #userid, #user').first();
+        const userSelect = joinForm.locator('select[name="userId"], select[name="userid"], select[name="user"], #userid, #user').first();
         if ((await userSelect.count()) > 0)
         {
             const userId = await userSelect.evaluate((select, requestedUserName) =>
@@ -83,7 +83,7 @@ async function loginToFoundry(page)
             }
         }
 
-        const userInput = joinForm.locator('input[name="userid"], input[name="user"], #userid, #user').first();
+        const userInput = joinForm.locator('input[name="userId"], input[name="userid"], input[name="user"], #userid, #user').first();
         if ((await userInput.count()) > 0)
         {
             await userInput.fill(username);

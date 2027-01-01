@@ -187,7 +187,7 @@ test.describe("Party Proxy group UI flow", () =>
                 Hooks.call("getDocumentDirectoryFolderContext", null, options);
                 Hooks.call("getFolderContextOptions", { collection: game.actors, documentName: "Actor" }, options);
 
-                const label = game.i18n.localize("RALLY.ContextCreatePartyGroupFromFolder");
+                const label = "Create Party Group From Folder";
                 const option = options.find((entry) => entry?.label === label || entry?.name === label);
                 if (!option) return { opened: false, reason: "missing-option" };
 
